@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Release checks
+        run: npm run release:check
+      - name: Browser tests
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: npm test
+      - name: Build Chrome Web Store package
+        run: npm run release:zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visualese-${{ github.sha }}
+          path: dist/*.zip
+          if-no-files-found: error

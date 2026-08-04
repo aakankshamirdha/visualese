@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "Visualese — Session Visual Describer",
+  "short_name": "Visualese",
+  "version": "1.0.0",
+  "description": "Select images, GIFs, and paused video frames to learn precise visual-design vocabulary.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://api.openai.com/*",
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/inter-latin-400-800.woff2",
+        "assets/jetbrains-mono-extra-light.woff2",
+        "assets/playwrite-no-variable.woff2"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "assets/icons/icon-16.png",
+    "32": "assets/icons/icon-32.png",
+    "48": "assets/icons/icon-48.png",
+    "128": "assets/icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Toggle Visualese",
+    "default_icon": {
+      "16": "assets/icons/icon-16.png",
+      "32": "assets/icons/icon-32.png",
+      "48": "assets/icons/icon-48.png"
+    }
+  }
+}

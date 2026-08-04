@@ -1,0 +1,11 @@
+{
+  "name": "visualese-extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run-tests.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "release:zip": "node scripts/build-release.mjs"
+  }
+}

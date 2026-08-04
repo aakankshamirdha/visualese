@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Visualese Privacy Policy</title>
+    <style>
+      :root { color-scheme: light dark; font-family: Inter, system-ui, sans-serif; }
+      body { max-width: 760px; margin: 0 auto; padding: 48px 24px 80px; line-height: 1.65; }
+      h1, h2 { line-height: 1.2; }
+      h2 { margin-top: 36px; }
+      a { color: inherit; text-underline-offset: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="index.html">← Visualese</a></p>
+      <h1>Privacy Policy</h1>
+      <p><strong>Effective August 4, 2026.</strong></p>
+      <p>Visualese describes a visual that you explicitly select in the
+      browser. It has no Visualese account, advertising system, analytics
+      service, or developer-owned backend.</p>
+
+      <h2>Data Visualese handles</h2>
+      <ul>
+        <li>Selected website content: the image, paused video frame, or GIF
+        frame you click while Visualese is active.</li>
+        <li>User-provided content: an optional custom analysis prompt.</li>
+        <li>Authentication information: an OpenAI or Gemini API key, only when
+        you choose that cloud model and provide a key.</li>
+        <li>Settings: your selected model and configured state.</li>
+      </ul>
+      <p>Visualese does not collect browsing history, page text, form entries,
+      cookies, precise location, financial information, health information, or
+      contacts.</p>
+
+      <h2>How data is used</h2>
+      <ul>
+        <li>Chrome Local processes the selected visual and prompt with Chrome's
+        on-device Prompt API.</li>
+        <li>GPT sends the selected visual and prompt directly over HTTPS to
+        OpenAI using the key you provide.</li>
+        <li>Gemini sends the selected visual and prompt directly over HTTPS to
+        Google using the key you provide.</li>
+      </ul>
+      <p>Data is used only to return the descriptors you request. Visualese
+      does not sell data, use it for advertising, build profiles, or allow
+      humans to read selected visuals or prompts.</p>
+
+      <h2>Storage and retention</h2>
+      <p>Selected visuals and generated descriptors exist only in memory for
+      the current page session. Model choice, optional prompt, and API keys are
+      stored in <code>chrome.storage.local</code> in the current Chrome profile.
+      Visualese does not add application-level encryption to that storage.
+      Users can clear a key in Settings; removing the extension deletes its
+      Chrome-managed storage.</p>
+
+      <h2>Limited Use</h2>
+      <p>Visualese's use of information received from browser permissions
+      complies with the Chrome Web Store User Data Policy, including the
+      Limited Use requirements. Data is used only to provide the extension's
+      single purpose: describing the visual selected by the user.</p>
+
+      <h2>Changes and contact</h2>
+      <p>Material privacy changes will be disclosed in the extension and this
+      policy before changed handling begins. File questions through the public
+      repository's issue tracker, without including API keys or private image
+      content.</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+.DS_Store
+dist/
+*.crx
+*.pem
+*.key
+*.p12
+*.log
+coverage/
+.idea/
+.vscode/

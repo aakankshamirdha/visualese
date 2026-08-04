@@ -1,0 +1,808 @@
+const RESTRICTED_PROTOCOLS = [
+  "about:",
+  "chrome:",
+  "chrome-extension:",
+  "devtools:",
+  "edge:",
+  "view-source:"
+];
+const CLOUD_REQUEST_TIMEOUT_MS = 45_000;
+const BUILD_VERSION = "1.0.0";
+const MAX_ANALYSIS_EDGE = 768;
+const MAX_SOURCE_IMAGE_BYTES = 25 * 1024 * 1024;
+const CLOUD_KEYS_STORAGE_KEY = "eyewordCloudApiKeys";
+const CUSTOM_PROMPT_STORAGE_KEY = "eyewordCustomPrompt";
+const MODEL_OUTPUTS_STORAGE_KEY = "eyewordModelOutputs";
+const MODEL_IDS = ["local", "openai", "gemini"];
+const MAX_CUSTOM_PROMPT_CHARACTERS = 2_000;
+const cloudRequestControllers = new Map();
+
+function logBackground(event, details = {}) {
+  console.info(`[Visualese:background] ${event}`, details);
+}
+
+function isRestrictedPage(url = "") {
+  return RESTRICTED_PROTOCOLS.some((protocol) => url.startsWith(protocol));
+}
+
+async function getCloudApiKeys() {
+  const stored = await chrome.storage.local.get(CLOUD_KEYS_STORAGE_KEY);
+  let keys = stored?.[CLOUD_KEYS_STORAGE_KEY];
+
+  if ((!keys || typeof keys !== "object") && chrome.storage?.session) {
+    const legacyStored = await chrome.storage.session.get(
+      CLOUD_KEYS_STORAGE_KEY
+    );
+    const legacyKeys = legacyStored?.[CLOUD_KEYS_STORAGE_KEY];
+    if (legacyKeys && typeof legacyKeys === "object") {
+      keys = legacyKeys;
+      await chrome.storage.local.set({
+        [CLOUD_KEYS_STORAGE_KEY]: legacyKeys
+      });
+      await chrome.storage.session.remove(CLOUD_KEYS_STORAGE_KEY);
+    }
+  }
+
+  return {
+    openai: typeof keys?.openai === "string" ? keys.openai : "",
+    gemini: typeof keys?.gemini === "string" ? keys.gemini : ""
+  };
+}
+
+async function setCloudApiKeys(input = {}) {
+  const current = await getCloudApiKeys();
+  const next = { ...current };
+  for (const provider of ["openai", "gemini"]) {
+    if (typeof input[provider] === "string" && input[provider].trim()) {
+      next[provider] = input[provider].trim();
+    }
+  }
+  await chrome.storage.local.set({
+    [CLOUD_KEYS_STORAGE_KEY]: next
+  });
+  return {
+    openai: Boolean(next.openai),
+    gemini: Boolean(next.gemini)
+  };
+}
+
+async function clearCloudApiKey(provider) {
+  const current = await getCloudApiKeys();
+  current[provider] = "";
+  await chrome.storage.local.set({
+    [CLOUD_KEYS_STORAGE_KEY]: current
+  });
+  return {
+    openai: Boolean(current.openai),
+    gemini: Boolean(current.gemini)
+  };
+}
+
+async function getCustomPrompt() {
+  const stored = await chrome.storage.local.get(CUSTOM_PROMPT_STORAGE_KEY);
+  const value = stored?.[CUSTOM_PROMPT_STORAGE_KEY];
+  return typeof value === "string" ? value : "";
+}
+
+async function setCustomPrompt(input) {
+  const value =
+    typeof input === "string"
+      ? input.trim().slice(0, MAX_CUSTOM_PROMPT_CHARACTERS)
+      : "";
+  await chrome.storage.local.set({
+    [CUSTOM_PROMPT_STORAGE_KEY]: value
+  });
+  return value;
+}
+
+function normalizeModelOutputs(input = {}) {
+  const enabled = MODEL_IDS.filter((model) => input?.[model] === true);
+  const selected =
+    enabled.length === 1
+      ? enabled[0]
+      : enabled.includes("local")
+      ? "local"
+      : enabled[0] || "local";
+  return Object.fromEntries(
+    MODEL_IDS.map((model) => [model, model === selected])
+  );
+}
+
+async function getModelOutputs() {
+  const stored = await chrome.storage.local.get(MODEL_OUTPUTS_STORAGE_KEY);
+  const value = stored?.[MODEL_OUTPUTS_STORAGE_KEY];
+  const next = normalizeModelOutputs(value);
+  if (JSON.stringify(value) !== JSON.stringify(next)) {
+    await chrome.storage.local.set({
+      [MODEL_OUTPUTS_STORAGE_KEY]: next
+    });
+  }
+  return next;
+}
+
+async function setModelOutputs(input = {}) {
+  const next = normalizeModelOutputs(input);
+  await chrome.storage.local.set({
+    [MODEL_OUTPUTS_STORAGE_KEY]: next
+  });
+  return next;
+}
+
+function blobToDataUrl(blob) {
+  return blob.arrayBuffer().then((buffer) => {
+    const bytes = new Uint8Array(buffer);
+    const chunks = [];
+    const chunkSize = 32_768;
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      chunks.push(
+        String.fromCharCode(
+          ...bytes.subarray(offset, offset + chunkSize)
+        )
+      );
+    }
+    return `data:${blob.type || "image/jpeg"};base64,${btoa(
+      chunks.join("")
+    )}`;
+  });
+}
+
+async function ensureImageOriginPermission(imageUrl, pageOrigin) {
+  const url = new URL(imageUrl);
+  if (!["http:", "https:"].includes(url.protocol)) {
+    return;
+  }
+  if (url.origin === pageOrigin) {
+    return;
+  }
+
+  const originPattern = `${url.origin}/*`;
+  const granted = await chrome.permissions.request({
+    origins: [originPattern]
+  });
+  if (!granted) {
+    throw new DOMException(
+      `Permission to read the full-size image from ${url.host} was not granted.`,
+      "NotAllowedError"
+    );
+  }
+}
+
+async function scaleFullImageBlob(sourceBlob) {
+  const bitmap = await createImageBitmap(sourceBlob);
+  try {
+    const scale = Math.min(
+      1,
+      MAX_ANALYSIS_EDGE / Math.max(bitmap.width, bitmap.height)
+    );
+    const outputWidth = Math.max(1, Math.round(bitmap.width * scale));
+    const outputHeight = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = new OffscreenCanvas(outputWidth, outputHeight);
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) {
+      throw new DOMException(
+        "Chrome could not scale the full-size image.",
+        "NotReadableError"
+      );
+    }
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, outputWidth, outputHeight);
+    context.drawImage(bitmap, 0, 0, outputWidth, outputHeight);
+    const outputBlob = await canvas.convertToBlob({
+      type: "image/jpeg",
+      quality: 0.84
+    });
+    return {
+      dataUrl: await blobToDataUrl(outputBlob),
+      diagnostics: {
+        sourceWidth: bitmap.width,
+        sourceHeight: bitmap.height,
+        outputWidth,
+        outputHeight,
+        sourceBytes: sourceBlob.size,
+        outputBytes: outputBlob.size
+      }
+    };
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function prepareFullImage(message, sender) {
+  if (
+    typeof message.imageUrl !== "string" ||
+    !message.imageUrl ||
+    !/^(https?:|data:)/.test(message.imageUrl)
+  ) {
+    throw new TypeError(
+      "This image does not expose a fetchable full-size source."
+    );
+  }
+
+  const startedAt = performance.now();
+  logBackground("image.full-source.start", {
+    tabId: sender.tab?.id ?? null,
+    protocol: new URL(message.imageUrl).protocol
+  });
+  await ensureImageOriginPermission(message.imageUrl, message.pageOrigin);
+  const response = await fetch(message.imageUrl, {
+    credentials: "omit",
+    cache: "force-cache"
+  });
+  if (!response.ok) {
+    throw new Error(`The image source returned HTTP ${response.status}.`);
+  }
+
+  const declaredBytes = Number(response.headers.get("content-length")) || 0;
+  if (declaredBytes > MAX_SOURCE_IMAGE_BYTES) {
+    throw new Error("The full-size image exceeds Visualese's 25 MB limit.");
+  }
+  const sourceBlob = await response.blob();
+  if (
+    !sourceBlob.type.startsWith("image/") ||
+    sourceBlob.size > MAX_SOURCE_IMAGE_BYTES
+  ) {
+    throw new Error(
+      sourceBlob.size > MAX_SOURCE_IMAGE_BYTES
+        ? "The full-size image exceeds Visualese's 25 MB limit."
+        : "The selected source did not return an image."
+    );
+  }
+
+  const result = await scaleFullImageBlob(sourceBlob);
+  result.diagnostics.elapsedMs = Math.round(
+    performance.now() - startedAt
+  );
+  logBackground("image.full-source.complete", {
+    tabId: sender.tab?.id ?? null,
+    ...result.diagnostics
+  });
+  return { ok: true, ...result };
+}
+
+async function prepareVisibleVisualFrame(message, sender) {
+  const isGifFrame =
+    message.type === "EYEWORD_PREPARE_PAUSED_GIF_FRAME";
+  const logPrefix = isGifFrame ? "gif.paused-frame" : "video.paused-frame";
+  const visualLabel = isGifFrame ? "GIF" : "video";
+  const rect = message.rect;
+  const viewportWidth = Number(message.viewportWidth);
+  const viewportHeight = Number(message.viewportHeight);
+  if (
+    !sender.tab ||
+    !rect ||
+    ![rect.left, rect.top, rect.width, rect.height].every(Number.isFinite) ||
+    !Number.isFinite(viewportWidth) ||
+    !Number.isFinite(viewportHeight) ||
+    rect.width <= 0 ||
+    rect.height <= 0 ||
+    viewportWidth <= 0 ||
+    viewportHeight <= 0
+  ) {
+    throw new TypeError(`The paused ${visualLabel} frame bounds are invalid.`);
+  }
+
+  const startedAt = performance.now();
+  logBackground(`${logPrefix}.start`, {
+    tabId: sender.tab.id ?? null,
+    windowId: sender.tab.windowId ?? null,
+    rect
+  });
+  const screenshotDataUrl = await chrome.tabs.captureVisibleTab(
+    sender.tab.windowId,
+    { format: "png" }
+  );
+  const screenshotBlob = await (await fetch(screenshotDataUrl)).blob();
+  const bitmap = await createImageBitmap(screenshotBlob);
+  try {
+    const scaleX = bitmap.width / viewportWidth;
+    const scaleY = bitmap.height / viewportHeight;
+    const clippedLeft = Math.max(0, rect.left);
+    const clippedTop = Math.max(0, rect.top);
+    const clippedRight = Math.min(viewportWidth, rect.left + rect.width);
+    const clippedBottom = Math.min(viewportHeight, rect.top + rect.height);
+    if (
+      clippedRight - clippedLeft < 1 ||
+      clippedBottom - clippedTop < 1
+    ) {
+      throw new DOMException(
+        `The paused ${visualLabel} frame is outside the visible viewport.`,
+        "NotReadableError"
+      );
+    }
+
+    const sourceX = Math.max(0, Math.round(clippedLeft * scaleX));
+    const sourceY = Math.max(0, Math.round(clippedTop * scaleY));
+    const sourceWidth = Math.min(
+      bitmap.width - sourceX,
+      Math.max(1, Math.round((clippedRight - clippedLeft) * scaleX))
+    );
+    const sourceHeight = Math.min(
+      bitmap.height - sourceY,
+      Math.max(1, Math.round((clippedBottom - clippedTop) * scaleY))
+    );
+    const outputScale = Math.min(
+      1,
+      MAX_ANALYSIS_EDGE / Math.max(sourceWidth, sourceHeight)
+    );
+    const outputWidth = Math.max(1, Math.round(sourceWidth * outputScale));
+    const outputHeight = Math.max(1, Math.round(sourceHeight * outputScale));
+    const canvas = new OffscreenCanvas(outputWidth, outputHeight);
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) {
+      throw new DOMException(
+        `Chrome could not crop the paused ${visualLabel} frame.`,
+        "NotReadableError"
+      );
+    }
+    context.drawImage(
+      bitmap,
+      sourceX,
+      sourceY,
+      sourceWidth,
+      sourceHeight,
+      0,
+      0,
+      outputWidth,
+      outputHeight
+    );
+    const outputBlob = await canvas.convertToBlob({
+      type: "image/jpeg",
+      quality: 0.84
+    });
+    const diagnostics = {
+      sourceWidth,
+      sourceHeight,
+      outputWidth,
+      outputHeight,
+      outputBytes: outputBlob.size,
+      elapsedMs: Math.round(performance.now() - startedAt)
+    };
+    logBackground(`${logPrefix}.complete`, {
+      tabId: sender.tab.id ?? null,
+      ...diagnostics
+    });
+    return {
+      ok: true,
+      dataUrl: await blobToDataUrl(outputBlob),
+      diagnostics
+    };
+  } finally {
+    bitmap.close();
+  }
+}
+
+function providerErrorMessage(provider, status, payload) {
+  const providerName =
+    provider === "openai" ? "GPT-5.6 Sol" : "Gemini 3.6 Flash";
+  const apiMessage =
+    payload?.error?.message ||
+    payload?.message ||
+    (typeof payload === "string" ? payload : "");
+  const suffix = apiMessage ? ` ${apiMessage}` : "";
+  return `${providerName} returned HTTP ${status}.${suffix}`.trim();
+}
+
+async function readJsonResponse(response) {
+  const text = await response.text();
+  if (!text) {
+    return {};
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { message: text.slice(0, 240) };
+  }
+}
+
+function extractOpenAIText(payload) {
+  if (typeof payload?.output_text === "string") {
+    return payload.output_text;
+  }
+
+  return (payload?.output || [])
+    .flatMap((item) => item?.content || [])
+    .filter((part) => part?.type === "output_text" && part?.text)
+    .map((part) => part.text)
+    .join("");
+}
+
+function extractGeminiText(payload) {
+  return (payload?.candidates || [])
+    .flatMap((candidate) => candidate?.content?.parts || [])
+    .filter((part) => !part?.thought && typeof part?.text === "string")
+    .map((part) => part.text)
+    .join("");
+}
+
+function parseDescriptorResult(text, provider) {
+  if (!text) {
+    throw new Error(
+      `${provider === "openai" ? "GPT-5.6 Sol" : "Gemini 3.6 Flash"} returned no text.`
+    );
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(
+      `${provider === "openai" ? "GPT-5.6 Sol" : "Gemini 3.6 Flash"} returned invalid structured output.`
+    );
+  }
+}
+
+async function analyzeWithOpenAI(message, signal) {
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${message.apiKey}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: "gpt-5.6-sol",
+      store: false,
+      reasoning: { effort: "none" },
+      input: [
+        ...(message.systemPrompt
+          ? [
+              {
+                role: "developer",
+                content: [
+                  { type: "input_text", text: message.systemPrompt }
+                ]
+              }
+            ]
+          : []),
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: message.userPrompt },
+            {
+              type: "input_image",
+              image_url: message.imageDataUrl,
+              detail: "low"
+            }
+          ]
+        }
+      ],
+      text: {
+        verbosity: "low",
+        format: {
+          type: "json_schema",
+          name: "eyeword_visual_descriptors",
+          strict: true,
+          schema: message.responseSchema
+        }
+      },
+      max_output_tokens: 700
+    }),
+    signal
+  });
+  const payload = await readJsonResponse(response);
+  if (!response.ok) {
+    throw new Error(providerErrorMessage("openai", response.status, payload));
+  }
+  return parseDescriptorResult(extractOpenAIText(payload), "openai");
+}
+
+async function analyzeWithGemini(message, signal) {
+  const base64Image = message.imageDataUrl.replace(
+    /^data:image\/[a-zA-Z0-9.+-]+;base64,/,
+    ""
+  );
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": message.apiKey
+      },
+      body: JSON.stringify({
+        ...(message.systemPrompt
+          ? {
+              system_instruction: {
+                parts: [{ text: message.systemPrompt }]
+              }
+            }
+          : {}),
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: message.userPrompt },
+              {
+                inline_data: {
+                  mime_type: "image/jpeg",
+                  data: base64Image
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          thinkingConfig: { thinkingLevel: "minimal" },
+          responseFormat: {
+            text: {
+              mimeType: "APPLICATION_JSON",
+              schema: message.responseSchema
+            }
+          },
+          maxOutputTokens: 700
+        }
+      }),
+      signal
+    }
+  );
+  const payload = await readJsonResponse(response);
+  if (!response.ok) {
+    throw new Error(providerErrorMessage("gemini", response.status, payload));
+  }
+  return parseDescriptorResult(extractGeminiText(payload), "gemini");
+}
+
+async function analyzeWithCloudProvider(message, sender) {
+  const provider = message.provider;
+  if (!["openai", "gemini"].includes(provider)) {
+    throw new TypeError("Unknown Visualese cloud provider.");
+  }
+  const apiKey = (await getCloudApiKeys())[provider];
+  if (
+    !apiKey ||
+    typeof message.imageDataUrl !== "string" ||
+    !message.imageDataUrl.startsWith("data:image/jpeg;base64,")
+  ) {
+    throw new TypeError(
+      !apiKey
+        ? `Add a ${provider === "openai" ? "GPT-5.6 Sol" : "Gemini 3.6 Flash"} API key first.`
+        : "The cloud-analysis request is incomplete."
+    );
+  }
+  const providerMessage = { ...message, apiKey };
+
+  const requestKey = `${sender.tab?.id ?? "unknown"}:${provider}`;
+  cloudRequestControllers.get(requestKey)?.abort();
+  const controller = new AbortController();
+  cloudRequestControllers.set(requestKey, controller);
+  const timeout = setTimeout(
+    () => controller.abort(new DOMException("Cloud request timed out.", "TimeoutError")),
+    CLOUD_REQUEST_TIMEOUT_MS
+  );
+  const startedAt = performance.now();
+  logBackground("provider.request.start", {
+    provider,
+    model: provider === "openai" ? "gpt-5.6-sol" : "gemini-3.6-flash",
+    mode: provider === "openai" ? "reasoning:none" : "thinking:minimal",
+    requestId: message.requestId ?? null,
+    tabId: sender.tab?.id ?? null
+  });
+
+  try {
+    const descriptors =
+      provider === "openai"
+        ? await analyzeWithOpenAI(providerMessage, controller.signal)
+        : await analyzeWithGemini(providerMessage, controller.signal);
+    const elapsedMs = Math.round(performance.now() - startedAt);
+    logBackground("provider.request.complete", {
+      provider,
+      requestId: message.requestId ?? null,
+      elapsedMs,
+      tabId: sender.tab?.id ?? null
+    });
+    return { ok: true, descriptors, diagnostics: { elapsedMs } };
+  } catch (error) {
+    const elapsedMs = Math.round(performance.now() - startedAt);
+    const normalizedError =
+      error?.name === "AbortError"
+        ? "The model request was cancelled or timed out."
+        : error?.message || String(error);
+    logBackground("provider.request.failed", {
+      provider,
+      requestId: message.requestId ?? null,
+      elapsedMs,
+      name: error?.name || "Error",
+      message: normalizedError,
+      tabId: sender.tab?.id ?? null
+    });
+    return {
+      ok: false,
+      error: normalizedError,
+      diagnostics: { elapsedMs }
+    };
+  } finally {
+    clearTimeout(timeout);
+    if (cloudRequestControllers.get(requestKey) === controller) {
+      cloudRequestControllers.delete(requestKey);
+    }
+  }
+}
+
+async function showRestrictedPageError(tabId) {
+  await Promise.all([
+    chrome.action.setBadgeBackgroundColor({ tabId, color: "#111111" }),
+    chrome.action.setBadgeText({ tabId, text: "!" }),
+    chrome.action.setTitle({
+      tabId,
+      title: "Visualese cannot run on this browser page"
+    })
+  ]);
+}
+
+async function clearActionError(tabId) {
+  await Promise.all([
+    chrome.action.setBadgeText({ tabId, text: "" }),
+    chrome.action.setTitle({ tabId, title: "Toggle Visualese" })
+  ]);
+}
+
+chrome.action.onClicked.addListener(async (tab) => {
+  logBackground("toolbar.clicked", {
+    tabId: tab.id ?? null,
+    protocol: (() => {
+      try {
+        return new URL(tab.url || "").protocol;
+      } catch {
+        return "unknown";
+      }
+    })()
+  });
+  if (!tab.id) {
+    logBackground("toolbar.missing-tab-id");
+    return;
+  }
+
+  if (isRestrictedPage(tab.url)) {
+    logBackground("injection.blocked-restricted-page", { tabId: tab.id });
+    await showRestrictedPageError(tab.id);
+    return;
+  }
+
+  try {
+    await clearActionError(tab.id);
+    logBackground("injection.start", { tabId: tab.id });
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ["content.js"]
+    });
+    logBackground("injection.complete", { tabId: tab.id });
+  } catch (error) {
+    logBackground("injection.failed", {
+      tabId: tab.id,
+      name: error?.name || "Error",
+      message: error?.message || String(error)
+    });
+    await showRestrictedPageError(tab.id);
+  }
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (
+    ![
+      "EYEWORD_PREPARE_FULL_IMAGE",
+      "EYEWORD_PREPARE_PAUSED_VIDEO_FRAME",
+      "EYEWORD_PREPARE_PAUSED_GIF_FRAME"
+    ].includes(message?.type)
+  ) {
+    return false;
+  }
+
+  const isVisibleFrameRequest = [
+    "EYEWORD_PREPARE_PAUSED_VIDEO_FRAME",
+    "EYEWORD_PREPARE_PAUSED_GIF_FRAME"
+  ].includes(message.type);
+  const preparation = isVisibleFrameRequest
+    ? prepareVisibleVisualFrame(message, sender)
+    : prepareFullImage(message, sender);
+  preparation
+    .then(sendResponse)
+    .catch((error) => {
+      logBackground(
+        message.type === "EYEWORD_PREPARE_PAUSED_VIDEO_FRAME"
+          ? "video.paused-frame.failed"
+          : message.type === "EYEWORD_PREPARE_PAUSED_GIF_FRAME"
+          ? "gif.paused-frame.failed"
+          : "image.full-source.failed",
+        {
+        tabId: sender.tab?.id ?? null,
+        name: error?.name || "Error",
+        message: error?.message || String(error)
+        }
+      );
+      sendResponse({
+        ok: false,
+        error: error?.message || String(error),
+        errorName: error?.name || "Error"
+      });
+    });
+  return true;
+});
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === "EYEWORD_GET_RUNTIME_INFO") {
+    sendResponse({
+      ok: true,
+      version: BUILD_VERSION,
+      storageLocalAvailable: Boolean(chrome.storage?.local)
+    });
+    return false;
+  }
+
+  if (message?.type === "EYEWORD_GET_API_KEY_STATUS") {
+    Promise.all([getCloudApiKeys(), getCustomPrompt(), getModelOutputs()])
+      .then(([keys, customPrompt, modelOutputs]) =>
+        sendResponse({
+          ok: true,
+          configured: {
+            openai: Boolean(keys.openai),
+            gemini: Boolean(keys.gemini)
+          },
+          customPrompt,
+          modelOutputs
+        })
+      )
+      .catch((error) =>
+        sendResponse({ ok: false, error: error?.message || String(error) })
+      );
+    return true;
+  }
+
+  if (message?.type === "EYEWORD_SET_API_KEYS") {
+    Promise.all([
+      setCloudApiKeys(message.keys),
+      setCustomPrompt(message.customPrompt),
+      setModelOutputs(message.modelOutputs)
+    ])
+      .then(([configured, customPrompt, modelOutputs]) =>
+        sendResponse({
+          ok: true,
+          configured,
+          customPrompt,
+          modelOutputs
+        })
+      )
+      .catch((error) =>
+        sendResponse({ ok: false, error: error?.message || String(error) })
+      );
+    return true;
+  }
+
+  if (message?.type === "EYEWORD_SET_MODEL_OUTPUTS") {
+    setModelOutputs(message.modelOutputs)
+      .then((modelOutputs) =>
+        sendResponse({ ok: true, modelOutputs })
+      )
+      .catch((error) =>
+        sendResponse({ ok: false, error: error?.message || String(error) })
+      );
+    return true;
+  }
+
+  if (message?.type === "EYEWORD_CLEAR_API_KEY") {
+    if (!["openai", "gemini"].includes(message.provider)) {
+      sendResponse({ ok: false, error: "Unknown Visualese cloud provider." });
+      return false;
+    }
+    clearCloudApiKey(message.provider)
+      .then((configured) => sendResponse({ ok: true, configured }))
+      .catch((error) =>
+        sendResponse({ ok: false, error: error?.message || String(error) })
+      );
+    return true;
+  }
+
+  return false;
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "EYEWORD_ANALYZE_CLOUD") {
+    return false;
+  }
+
+  analyzeWithCloudProvider(message, sender)
+    .then(sendResponse)
+    .catch((error) => {
+      sendResponse({
+        ok: false,
+        error: error?.message || String(error)
+      });
+    });
+  return true;
+});

@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Visualese test gallery</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-height: 100vh;
+        margin: 0;
+        padding: 36px;
+        background: #f2efe9;
+        color: #241f2c;
+        font: 16px/1.5 system-ui, sans-serif;
+      }
+
+      header {
+        max-width: 900px;
+        margin: 0 auto 24px;
+      }
+
+      h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+      }
+
+      p {
+        margin: 0;
+        color: #68616f;
+      }
+
+      main {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+        max-width: 900px;
+        margin: 0 auto;
+      }
+
+      figure {
+        margin: 0;
+      }
+
+      .video-wrap {
+        position: relative;
+      }
+
+      .video-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+      }
+
+      img,
+      video {
+        display: block;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        border-radius: 18px;
+        box-shadow: 0 16px 36px rgb(45 34 25 / 15%);
+        object-fit: cover;
+      }
+
+      figcaption {
+        margin-top: 8px;
+        color: #68616f;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Visualese test gallery</h1>
+      <p>Select a visual to explore its design vocabulary.</p>
+    </header>
+
+    <main>
+      <figure>
+        <img
+          id="image-a"
+          alt="Warm geometric still life"
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23ead8c5'/%3E%3Ccircle cx='250' cy='280' r='145' fill='%23d05e3f'/%3E%3Crect x='390' y='125' width='190' height='330' rx='34' fill='%232a5964'/%3E%3C/svg%3E"
+        >
+        <figcaption>Image A · geometric still life</figcaption>
+      </figure>
+
+      <figure>
+        <img
+          id="image-b"
+          alt="Cool abstract landscape"
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23cbdde2'/%3E%3Cpath d='M0 420L190 210L350 390L520 145L800 420V600H0Z' fill='%23475877'/%3E%3Ccircle cx='620' cy='140' r='70' fill='%23f1c36d'/%3E%3C/svg%3E"
+        >
+        <figcaption>Image B · abstract landscape</figcaption>
+      </figure>
+
+      <figure>
+        <img
+          id="image-gif"
+          alt="Animated GIF"
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAEALAAAAAABAAEAAAIBRAA7ACH5BAEAAAEALAAAAAABAAEAAAIBRAA7Ow=="
+        >
+        <figcaption>GIF A · animated image</figcaption>
+      </figure>
+
+      <figure>
+        <div class="video-wrap">
+          <video
+            id="video-paused"
+            aria-label="Paused video frame"
+            poster="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%231f2733'/%3E%3Ccircle cx='245' cy='270' r='120' fill='%23c6a15b'/%3E%3Cpath d='M390 120h250v360H390z' fill='%236a8299'/%3E%3C/svg%3E"
+          ></video>
+          <div
+            id="video-paused-overlay"
+            class="video-overlay"
+            aria-label="Simulated site video controls overlay"
+          ></div>
+        </div>
+        <figcaption>Video A · paused frame</figcaption>
+      </figure>
+
+      <figure>
+        <video
+          id="video-playing"
+          aria-label="Playing video"
+          poster="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'%3E%3Crect width='800' height='600' fill='%23333'/%3E%3Cpath d='M0 500L300 180L500 410L800 120V600H0Z' fill='%23888'/%3E%3C/svg%3E"
+        ></video>
+        <figcaption>Video B · playing and ignored</figcaption>
+      </figure>
+    </main>
+
+    <script>
+      (() => {
+        const scenario =
+          new URLSearchParams(location.search).get("scenario") || "success";
+        if (scenario === "dark-theme") {
+          document.documentElement.style.backgroundColor = "#111111";
+          document.body.style.backgroundColor = "#111111";
+          document.body.style.color = "#f5f5f5";
+          document.body.dataset.theme = "dark";
+        } else if (scenario === "transparent-dark-theme") {
+          document.documentElement.style.backgroundColor = "transparent";
+          document.body.style.backgroundColor = "transparent";
+          document.body.style.color = "#f5f5f5";
+          document.body.dataset.theme = "dark";
+        }
+        if (scenario === "gif-frame-fallback") {
+          const originalCanvasToBlob = HTMLCanvasElement.prototype.toBlob;
+          HTMLCanvasElement.prototype.toBlob = function (...args) {
+            if (this.classList.contains("gif-freeze")) {
+              throw new DOMException(
+                "Simulated cross-origin GIF canvas.",
+                "SecurityError"
+              );
+            }
+            return originalCanvasToBlob.apply(this, args);
+          };
+        }
+        const testState = {
+          scenario,
+          availabilityCalls: 0,
+          imagePrepareCalls: 0,
+          videoFramePrepareCalls: 0,
+          gifFramePrepareCalls: 0,
+          keyStatusCalls: 0,
+          keySaveCalls: 0,
+          modelOutputSaveCalls: 0,
+          keyClearCalls: 0,
+          createCalls: 0,
+          cloneCalls: 0,
+          promptCalls: 0,
+          fastPromptCalls: 0,
+          detailPromptCalls: 0,
+          cloudCalls: 0,
+          openaiCalls: 0,
+          geminiCalls: 0,
+          cloudReceivedJpeg: false,
+          cloudReceivedSchema: false,
+          cloudReceivedKeyField: false,
+          cloudSystemPrompts: [],
+          cloudUserPrompts: [],
+          localSystemPrompts: [],
+          localUserPrompts: [],
+          cloudSchemaRanges: [],
+          localSchemaRanges: [],
+          receivedBlob: false,
+          receivedImageWidth: 0,
+          receivedImageHeight: 0,
+          destroyedSessions: 0,
+          destroyedBaseSessions: 0,
+          staleDeactivated: 0,
+          pageShortcutCalls: 0,
+          pageKeydownKeys: []
+        };
+        globalThis.__eyewordTest = testState;
+        Object.defineProperties(document.getElementById("video-paused"), {
+          paused: { configurable: true, value: true },
+          readyState: { configurable: true, value: 2 },
+          videoWidth: { configurable: true, value: 800 },
+          videoHeight: { configurable: true, value: 600 }
+        });
+        Object.defineProperties(document.getElementById("video-playing"), {
+          paused: { configurable: true, value: false },
+          readyState: { configurable: true, value: 4 },
+          videoWidth: { configurable: true, value: 800 },
+          videoHeight: { configurable: true, value: 600 }
+        });
+        if (scenario === "video-frame-fallback") {
+          HTMLCanvasElement.prototype.toBlob = function () {
+            throw new DOMException(
+              "The canvas is tainted by cross-origin video data.",
+              "SecurityError"
+            );
+          };
+        }
+        document.addEventListener("keydown", (event) => {
+          testState.pageKeydownKeys.push(event.key);
+          if (event.key.toLowerCase() === "n") {
+            testState.pageShortcutCalls += 1;
+          }
+        });
+
+        if (scenario === "stale-ui") {
+          const staleStyle = document.createElement("style");
+          staleStyle.id = "eyeword-session-page-style";
+          staleStyle.textContent = ".stale-eyeword-ui { display: block; }";
+          document.head.append(staleStyle);
+
+          const staleHost = document.createElement("div");
+          staleHost.id = "eyeword-session-root";
+          staleHost.textContent = "BOOKMARKED FOR THIS PAGE";
+          document.body.append(staleHost);
+
+          globalThis.__eyewordSessionVisualDescriber = {
+            version: "0.1.0",
+            deactivate() {
+              testState.staleDeactivated += 1;
+            }
+          };
+        }
+
+        const fullImageCanvas = document.createElement("canvas");
+        fullImageCanvas.width = 768;
+        fullImageCanvas.height = 512;
+        const fullImageContext = fullImageCanvas.getContext("2d");
+        fullImageContext.fillStyle = "#d8d2c8";
+        fullImageContext.fillRect(0, 0, 768, 512);
+        fullImageContext.fillStyle = "#c85f45";
+        fullImageContext.beginPath();
+        fullImageContext.arc(198, 230, 134, 0, Math.PI * 2);
+        fullImageContext.fill();
+        fullImageContext.fillStyle = "#315e69";
+        fullImageContext.fillRect(378, 96, 180, 294);
+        const fullImageDataUrl =
+          fullImageCanvas.toDataURL("image/jpeg", 0.84);
+        const configuredKeys = { openai: false, gemini: false };
+        const configuredModelOutputs = {
+          local: true,
+          openai: false,
+          gemini: false
+        };
+        let configuredCustomPrompt = "";
+
+        const chromeObject = globalThis.chrome || {};
+        Object.defineProperty(chromeObject, "runtime", {
+          configurable: true,
+          value: {
+            getURL(path) {
+              return `${location.origin}/${path}`;
+            },
+            async sendMessage(message) {
+              if (message?.type === "EYEWORD_GET_RUNTIME_INFO") {
+                return {
+                  ok: true,
+                  version:
+                    scenario === "stale-runtime" ? "0.6.2" : "1.0.0",
+                  storageLocalAvailable: true
+                };
+              }
+
+              if (message?.type === "EYEWORD_GET_API_KEY_STATUS") {
+                testState.keyStatusCalls += 1;
+                return {
+                  ok: true,
+                  configured: { ...configuredKeys },
+                  customPrompt: configuredCustomPrompt,
+                  modelOutputs: { ...configuredModelOutputs }
+                };
+              }
+
+              if (message?.type === "EYEWORD_SET_API_KEYS") {
+                testState.keySaveCalls += 1;
+                for (const provider of ["openai", "gemini"]) {
+                  if (message.keys?.[provider]?.trim()) {
+                    configuredKeys[provider] = true;
+                  }
+                }
+                configuredCustomPrompt =
+                  typeof message.customPrompt === "string"
+                    ? message.customPrompt
+                    : "";
+                for (const model of ["local", "openai", "gemini"]) {
+                  if (typeof message.modelOutputs?.[model] === "boolean") {
+                    configuredModelOutputs[model] =
+                      message.modelOutputs[model];
+                  }
+                }
+                return {
+                  ok: true,
+                  configured: { ...configuredKeys },
+                  customPrompt: configuredCustomPrompt,
+                  modelOutputs: { ...configuredModelOutputs }
+                };
+              }
+
+              if (message?.type === "EYEWORD_SET_MODEL_OUTPUTS") {
+                testState.modelOutputSaveCalls += 1;
+                for (const model of ["local", "openai", "gemini"]) {
+                  if (typeof message.modelOutputs?.[model] === "boolean") {
+                    configuredModelOutputs[model] =
+                      message.modelOutputs[model];
+                  }
+                }
+                return {
+                  ok: true,
+                  modelOutputs: { ...configuredModelOutputs }
+                };
+              }
+
+              if (message?.type === "EYEWORD_CLEAR_API_KEY") {
+                testState.keyClearCalls += 1;
+                configuredKeys[message.provider] = false;
+                return { ok: true, configured: { ...configuredKeys } };
+              }
+
+              if (message?.type === "EYEWORD_ANALYZE_CLOUD") {
+                testState.cloudCalls += 1;
+                testState.cloudReceivedKeyField =
+                  Object.hasOwn(message, "apiKey");
+                testState.cloudReceivedJpeg =
+                  message.imageDataUrl?.startsWith(
+                    "data:image/jpeg;base64,"
+                  ) || false;
+                testState.cloudReceivedSchema =
+                  message.responseSchema?.required?.includes("keywords") &&
+                  message.responseSchema?.required?.includes("colors") &&
+                  !message.responseSchema?.required?.includes("summary");
+                testState.cloudSystemPrompts.push(
+                  message.systemPrompt || ""
+                );
+                testState.cloudUserPrompts.push(message.userPrompt || "");
+                testState.cloudSchemaRanges.push({
+                  min:
+                    message.responseSchema?.properties?.keywords?.minItems ??
+                    null,
+                  max:
+                    message.responseSchema?.properties?.keywords?.maxItems ??
+                    null
+                });
+                if (message.provider === "openai") {
+                  testState.openaiCalls += 1;
+                } else if (message.provider === "gemini") {
+                  testState.geminiCalls += 1;
+                }
+                await new Promise((resolve) =>
+                  setTimeout(resolve, scenario === "slow-cloud" ? 450 : 35)
+                );
+                return {
+                  ok: true,
+                  diagnostics: {
+                    elapsedMs: message.provider === "openai" ? 118 : 86
+                  },
+                  descriptors: {
+                    keywords:
+                      message.userPrompt?.includes(
+                        "Return exactly two descriptors"
+                      )
+                        ? ["tonal compression", "edge tension"]
+                        : message.provider === "openai"
+                        ? [
+                            "asymmetric visual weighting",
+                            "opponent chromatic structure",
+                            "restrained depth cues",
+                            "hard-edge massing",
+                            "compressed value range",
+                            "matte surface response",
+                            "central field tension",
+                            "negative-space counterweight"
+                          ]
+                        : [
+                            "planar object staging",
+                            "warm-cool color blocking",
+                            "crisp occlusion boundaries",
+                            "off-axis mass balance",
+                            "shallow spatial register",
+                            "diffuse tonal modeling",
+                            "isolated accent chroma",
+                            "negative-space asymmetry"
+                          ],
+                    colors:
+                      message.provider === "openai"
+                        ? [
+                            { name: "Burnt sienna", hex: "#C56845" },
+                            { name: "Slate blue", hex: "#405F69" },
+                            { name: "Warm parchment", hex: "#E8D8C4" }
+                          ]
+                        : [
+                            { name: "Terracotta", hex: "#C56845" },
+                            { name: "Deep teal", hex: "#405F69" },
+                            { name: "Oat paper", hex: "#E8D8C4" }
+                          ]
+                  }
+                };
+              }
+
+              if (message?.type !== "EYEWORD_PREPARE_FULL_IMAGE") {
+                if (
+                  message?.type ===
+                  "EYEWORD_PREPARE_PAUSED_VIDEO_FRAME"
+                ) {
+                  testState.videoFramePrepareCalls += 1;
+                  return {
+                    ok: true,
+                    dataUrl: fullImageDataUrl,
+                    diagnostics: {
+                      sourceWidth: 800,
+                      sourceHeight: 600,
+                      outputWidth: 768,
+                      outputHeight: 576,
+                      elapsedMs: 8
+                    }
+                  };
+                }
+                if (
+                  message?.type ===
+                  "EYEWORD_PREPARE_PAUSED_GIF_FRAME"
+                ) {
+                  testState.gifFramePrepareCalls += 1;
+                  return {
+                    ok: true,
+                    dataUrl: fullImageDataUrl,
+                    diagnostics: {
+                      sourceWidth: 800,
+                      sourceHeight: 600,
+                      outputWidth: 768,
+                      outputHeight: 576,
+                      elapsedMs: 7
+                    }
+                  };
+                }
+                return { ok: false, error: "Unexpected test message." };
+              }
+
+              testState.imagePrepareCalls += 1;
+              if (scenario === "slow-capture") {
+                await new Promise((resolve) => setTimeout(resolve, 450));
+              }
+              if (scenario === "capture-error") {
+                return {
+                  ok: false,
+                  error: "Chrome could not read the full-size image source.",
+                  errorName: "NotReadableError"
+                };
+              }
+
+              return {
+                ok: true,
+                dataUrl: fullImageDataUrl,
+                diagnostics: {
+                  sourceWidth: 2400,
+                  sourceHeight: 1600,
+                  outputWidth: 768,
+                  outputHeight: 512,
+                  elapsedMs: 12
+                }
+              };
+            }
+          }
+        });
+        globalThis.chrome = chromeObject;
+
+        if (scenario === "unsupported") {
+          delete globalThis.LanguageModel;
+          return;
+        }
+
+        globalThis.LanguageModel = {
+          async availability() {
+            testState.availabilityCalls += 1;
+            return scenario === "download" ? "downloadable" : "available";
+          },
+
+          async create(options) {
+            testState.createCalls += 1;
+            testState.localSystemPrompts.push(
+              options?.initialPrompts?.find(
+                (prompt) => prompt.role === "system"
+              )?.content || ""
+            );
+            if (scenario === "download") {
+              const monitor = new EventTarget();
+              options?.monitor?.(monitor);
+              await new Promise((resolve) => setTimeout(resolve, 40));
+              const event = new Event("downloadprogress");
+              Object.defineProperty(event, "loaded", { value: 0.5 });
+              monitor.dispatchEvent(event);
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+            }
+
+            return {
+              async clone() {
+                testState.cloneCalls += 1;
+                const sessionId = testState.cloneCalls;
+
+                return {
+                  async prompt(messages, promptOptions) {
+                    testState.promptCalls += 1;
+                    const userPrompt =
+                      messages?.[0]?.content?.find(
+                        (item) => item.type === "text"
+                      )?.value || "";
+                    testState.localUserPrompts.push(userPrompt);
+                    testState.localSchemaRanges.push({
+                      min:
+                        promptOptions?.responseConstraint?.properties?.keywords
+                          ?.minItems ?? null,
+                      max:
+                        promptOptions?.responseConstraint?.properties?.keywords
+                          ?.maxItems ?? null
+                    });
+                    const imageValue = messages?.[0]?.content?.find(
+                      (item) => item.type === "image"
+                    )?.value;
+                    testState.receivedBlob = imageValue instanceof Blob;
+                    if (testState.receivedBlob) {
+                      const bitmap = await createImageBitmap(imageValue);
+                      testState.receivedImageWidth = bitmap.width;
+                      testState.receivedImageHeight = bitmap.height;
+                      bitmap.close();
+                    }
+
+                    const isFast =
+                      promptOptions?.responseConstraint?.required?.includes(
+                        "keywords"
+                      );
+                    if (isFast) {
+                      testState.fastPromptCalls += 1;
+                    } else {
+                      testState.detailPromptCalls += 1;
+                    }
+
+                    if (
+                      scenario === "slow-first" &&
+                      sessionId === 1 &&
+                      isFast
+                    ) {
+                      await new Promise((resolve, reject) => {
+                        const timer = setTimeout(resolve, 300);
+                        promptOptions?.signal?.addEventListener(
+                          "abort",
+                          () => {
+                            clearTimeout(timer);
+                            reject(
+                              new DOMException(
+                                "The operation was aborted.",
+                                "AbortError"
+                              )
+                            );
+                          },
+                          { once: true }
+                        );
+                      });
+                    }
+
+                    if (isFast) {
+                      return JSON.stringify({
+                        keywords:
+                          userPrompt.includes("Return exactly two descriptors")
+                            ? ["tonal compression", "edge tension"]
+                            : scenario === "vague-output"
+                            ? [
+                                "minimalist",
+                                "abstract",
+                                "hard-edged figure-ground separation",
+                                "asymmetrical mass distribution",
+                                "warm-cool opponent palette",
+                                "high-chroma accent isolation",
+                                "compressed planar depth",
+                                "negative-space counterbalance"
+                              ]
+                            : [
+                                "hard-edged figure-ground separation",
+                                "asymmetrical mass distribution",
+                                "warm-cool opponent palette",
+                                "high-chroma accent isolation",
+                                "compressed planar depth",
+                                "matte tonal response",
+                                "centralized optical weighting",
+                                "negative-space counterbalance"
+                              ],
+                        colors: [
+                          { name: "Terracotta", hex: "#C56845" },
+                          { name: "Slate blue", hex: "#405F69" },
+                          { name: "Warm parchment", hex: "#E8D8C4" }
+                        ]
+                      });
+                    }
+
+                    return JSON.stringify({
+                      colorAndTonalTerms: [
+                        "opponent hue contrast",
+                        "midtone value compression"
+                      ],
+                      lightingTerms: [
+                        "diffuse frontal illumination",
+                        "low specular response"
+                      ],
+                      compositionTerms: [
+                        "asymmetrical optical weighting",
+                        "negative-space counterbalance"
+                      ],
+                      opticsAndCameraTerms: [
+                        "orthographic-like projection",
+                        "deep focal coherence"
+                      ],
+                      textureAndProcessTerms: [
+                        "vector-like edge precision",
+                        "uniform matte rendering"
+                      ],
+                      motionAndTemporalTerms: [],
+                      typographyAndGraphicTerms: [],
+                      artDirectionTerms: [
+                        "geometric object staging",
+                        "controlled chromatic hierarchy"
+                      ]
+                    });
+                  },
+
+                  destroy() {
+                    testState.destroyedSessions += 1;
+                  }
+                };
+              },
+
+              destroy() {
+                testState.destroyedBaseSessions += 1;
+              }
+            };
+          }
+        };
+      })();
+    </script>
+    <script src="../content.js"></script>
+  </body>
+</html>
