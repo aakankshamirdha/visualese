@@ -134,15 +134,17 @@ export async function runReleaseChecks() {
   if (/https?:\/\/(?:localhost|127\.0\.0\.1)/.test(runtimeSource)) {
     fail("runtime source contains a local development endpoint");
   }
-  for (const requiredCryptoControl of [
-    'name: "PBKDF2"',
-    'name: "AES-GCM"',
+  for (const requiredStorageControl of [
+    "CLOUD_KEYS_STORAGE_KEY",
+    "chrome.storage.local",
     'accessLevel: "TRUSTED_CONTEXTS"',
-    "UNLOCKED_CLOUD_KEYS_STORAGE_KEY"
   ]) {
-    if (!background.includes(requiredCryptoControl)) {
-      fail(`background.js is missing ${requiredCryptoControl}`);
+    if (!background.includes(requiredStorageControl)) {
+      fail(`background.js is missing ${requiredStorageControl}`);
     }
+  }
+  if (/data-eyeword-passphrase|Passphrase/.test(content)) {
+    fail("content.js still contains passphrase UI");
   }
   if (
     /storage\.local\.set\s*\(\s*\{\s*\[LEGACY_CLOUD_KEYS_STORAGE_KEY\]/.test(
@@ -158,9 +160,7 @@ export async function runReleaseChecks() {
     "OpenAI",
     "Google",
     "Limited Use",
-    "PBKDF2",
-    "AES-GCM",
-    "passphrase is not stored"
+    "chrome.storage.local"
   ]) {
     if (!privacy.includes(requiredDisclosure)) {
       fail(`PRIVACY.md is missing ${requiredDisclosure}`);

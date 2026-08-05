@@ -9,7 +9,7 @@
 - [x] No remote scripts or dynamic code execution
 - [x] No embedded API keys or signing material
 - [x] Provider-specific disclosure appears before cloud settings are saved
-- [x] Cloud API keys are encrypted at rest and the passphrase is not stored
+- [x] Cloud API keys use extension-only Chrome storage
 - [x] Privacy policy and Limited Use statement included
 - [x] Open-source license and third-party font notices included
 - [x] Dependency-free release checker and ZIP builder
@@ -60,7 +60,7 @@
 ## After approval
 
 - [ ] Install the Store build in a clean Chrome profile
-- [ ] Test Chrome Local and both cloud choices
+- [ ] Test both GPT and Gemini choices
 - [ ] Publish the approved item
 - [ ] Add the Store URL to the GitHub README
 - [ ] Monitor the verified support email and Store reviews

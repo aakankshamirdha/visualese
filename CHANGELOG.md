@@ -7,7 +7,7 @@ All notable changes to Visualese are documented here.
 - First open-source and Chrome Web Store release candidate.
 - Select images, animated GIF frames, and paused video frames.
 - Generate technical descriptor pills and color swatches with one selected
-  model: Chrome Local, GPT, or Gemini.
+  model: GPT or Gemini.
 - Keep selected visuals and results session-only.
 - Store only model choice, optional prompt, and user-provided cloud keys in the
   current Chrome profile.

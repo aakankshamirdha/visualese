@@ -4,7 +4,7 @@ Before reporting a problem:
 
 1. Reload Visualese at `chrome://extensions`.
 2. Refresh the affected webpage and activate Visualese again.
-3. Confirm whether the issue occurs with Chrome Local, GPT, or Gemini.
+3. Confirm whether the issue occurs with GPT or Gemini.
 4. Run the same action on a simple ordinary image.
 
 Use the [public issue tracker](https://github.com/aakankshamirdha/visualese/issues)

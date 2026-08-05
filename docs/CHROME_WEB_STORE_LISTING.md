@@ -6,7 +6,7 @@
 Aakanksha Mirdha
 
 **Name**
-Visualese — Session Visual Describer
+Visualese — Visual Describer
 
 **Summary**
 Select images, GIFs, and paused video frames to learn precise visual-design vocabulary.
@@ -29,7 +29,6 @@ animated GIF frames, and paused video frames.
 
 Choose one analysis model in Settings:
 
-- Chrome Local uses Chrome's on-device Prompt API and requires no API key.
 - GPT uses an OpenAI API key you provide.
 - Gemini uses a Gemini API key you provide.
 
@@ -39,11 +38,10 @@ Privacy is intentionally simple:
 
 - Visualese has no account, analytics, advertising, or developer-owned server.
 - Visuals and generated descriptors are not saved.
-- Chrome Local processing remains on device.
 - When GPT or Gemini is selected, only the visual you click and your prompt are
   sent directly to that provider for the requested analysis.
-- Cloud API keys are encrypted with a passphrase in the current Chrome profile
-  until you clear them or remove the extension. The passphrase is not stored.
+- Cloud API keys remain in extension-only storage in the current Chrome profile
+  until you clear them or remove the extension.
 
 Visualese requests access only after you activate it. Some full-size images
 may require permission to read the specific website hosting the original

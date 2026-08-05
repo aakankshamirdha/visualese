@@ -66,10 +66,9 @@
       openai: false,
       gemini: false
     },
-    apiKeysLocked: false,
     modelOutputs: {
-      local: true,
-      openai: false,
+      local: false,
+      openai: true,
       gemini: false
     },
     customPrompt: "",
@@ -520,7 +519,7 @@ each a precise visual color name and its closest sRGB hexadecimal value in
         color: var(--subtitle-foreground);
         font-family: "Playwrite NO", cursive;
         font-optical-sizing: auto;
-        font-size: 13px;
+        font-size: 11px;
         font-weight: 400;
         font-style: normal;
         line-height: 1.3;
@@ -757,7 +756,7 @@ each a precise visual color name and its closest sRGB hexadecimal value in
       .model-output-title {
         padding: 0;
         color: var(--heading-foreground);
-        font-size: 13px;
+        font-size: 10px;
         font-weight: 500;
         line-height: 1.4;
       }
@@ -835,7 +834,7 @@ each a precise visual color name and its closest sRGB hexadecimal value in
       .key-label {
         grid-column: 1 / -1;
         color: var(--heading-foreground);
-        font-size: 13px;
+        font-size: 10px;
         font-weight: 500;
         line-height: 1.4;
       }
@@ -859,21 +858,6 @@ each a precise visual color name and its closest sRGB hexadecimal value in
         color: var(--muted-foreground);
       }
 
-      .passphrase-label {
-        grid-column: 1 / -1;
-        margin-top: 6px;
-        color: var(--heading-foreground);
-        font-family: "Visualese JetBrains Mono", monospace;
-        font-size: 13px;
-        font-weight: 500;
-        line-height: 1.4;
-        text-transform: uppercase;
-      }
-
-      .passphrase-input {
-        grid-column: 1 / -1;
-      }
-
       .cloud-disclosure {
         grid-column: 1 / -1;
         margin: 0;
@@ -883,7 +867,6 @@ each a precise visual color name and its closest sRGB hexadecimal value in
       }
 
       .key-input:focus-visible,
-      .passphrase-input:focus-visible,
       .prompt-input:focus-visible {
         border-color: var(--ring);
         outline: 2px solid var(--ring);
@@ -899,7 +882,7 @@ each a precise visual color name and its closest sRGB hexadecimal value in
 
       .prompt-label {
         color: var(--heading-foreground);
-        font-size: 13px;
+        font-size: 10px;
         font-weight: 500;
         line-height: 1.4;
       }
@@ -2257,16 +2240,14 @@ each a precise visual color name and its closest sRGB hexadecimal value in
         result.status === "error"
           ? `<p class="provider-state error">${escapeHtml(result.error)}</p>`
           : `<p class="provider-state">${
-              result.status === "locked"
-                ? "Open settings and enter your passphrase."
-                : result.status === "waiting"
+              result.status === "waiting"
                 ? "Image ready. Run this model."
                 : "Open settings to add an API key."
             }</p>`;
       content = `
         ${message}
         ${
-          state.apiKeyConfigured[provider] && !state.apiKeysLocked
+          state.apiKeyConfigured[provider]
             ? `
           <button
             class="provider-run"
@@ -2307,7 +2288,6 @@ each a precise visual color name and its closest sRGB hexadecimal value in
               data-slot="toggle-group"
             >
               ${[
-                ["local", "Chrome Local"],
                 ["openai", "GPT"],
                 ["gemini", "Gemini"]
               ]
@@ -2370,24 +2350,8 @@ each a precise visual color name and its closest sRGB hexadecimal value in
                         </button>`
                       : "<span></span>"
                   }
-                  <label class="passphrase-label" for="eyeword-${provider}-passphrase">Passphrase</label>
-                  <input
-                    id="eyeword-${provider}-passphrase"
-                    class="key-input passphrase-input"
-                    type="password"
-                    autocomplete="off"
-                    spellcheck="false"
-                    aria-label="API key passphrase"
-                    placeholder="${
-                      state.apiKeysLocked
-                        ? "Enter passphrase to unlock"
-                        : "At least 8 characters"
-                    }"
-                    data-eyeword-passphrase
-                    data-slot="input"
-                  >
                   <p class="cloud-disclosure">
-                    Selecting ${provider === "openai" ? "GPT" : "Gemini"} and saving means the image you click and your prompt are sent directly to ${provider === "openai" ? "OpenAI" : "Google"} for analysis. Visualese does not retain them. Your API key is encrypted in this Chrome profile. The passphrase is not stored.
+                    Selecting ${provider === "openai" ? "GPT" : "Gemini"} and saving means the image you click and your prompt are sent directly to ${provider === "openai" ? "OpenAI" : "Google"} for analysis. Visualese does not retain them. Your API key stays in this Chrome profile.
                   </p>
                 </div>
               `;
@@ -2420,7 +2384,9 @@ each a precise visual color name and its closest sRGB hexadecimal value in
 
   function providerComparisonMarkup() {
     const cards = [
-      localModelCardMarkup(),
+      ...(globalThis.__eyewordTest && state.modelOutputs.local
+        ? [localModelCardMarkup()]
+        : []),
       ...["openai", "gemini"]
       .filter((provider) => state.modelOutputs[provider])
       .map((provider) => providerCardMarkup(provider))
@@ -3071,16 +3037,14 @@ each a precise visual color name and its closest sRGB hexadecimal value in
     for (const provider of Object.keys(CLOUD_PROVIDERS)) {
       if (
         state.modelOutputs[provider] &&
-        state.apiKeyConfigured[provider] &&
-        !state.apiKeysLocked
+        state.apiKeyConfigured[provider]
       ) {
         void runCloudProvider(provider, image, requestId);
       }
     }
   }
 
-  function applyApiKeyStatus(configured = {}, locked = false) {
-    state.apiKeysLocked = Boolean(locked);
+  function applyApiKeyStatus(configured = {}) {
     for (const provider of Object.keys(CLOUD_PROVIDERS)) {
       const wasConfigured = state.apiKeyConfigured[provider];
       const isConfigured = Boolean(configured[provider]);
@@ -3093,17 +3057,7 @@ each a precise visual color name and its closest sRGB hexadecimal value in
           error: "",
           elapsedMs: null
         };
-      } else if (state.apiKeysLocked) {
-        state.cloudResults[provider] = {
-          status: "locked",
-          descriptors: null,
-          error: "",
-          elapsedMs: null
-        };
-      } else if (
-        (!wasConfigured && result.status === "needs-key") ||
-        result.status === "locked"
-      ) {
+      } else if (!wasConfigured && result.status === "needs-key") {
         state.cloudResults[provider] = {
           status: "waiting",
           descriptors: null,
@@ -3115,16 +3069,17 @@ each a precise visual color name and its closest sRGB hexadecimal value in
   }
 
   function applyModelOutputs(modelOutputs = {}) {
-    const modelIds = ["local", "openai", "gemini"];
+    const modelIds = globalThis.__eyewordTest
+      ? ["local", "openai", "gemini"]
+      : ["openai", "gemini"];
     const enabled = modelIds.filter(
       (model) => modelOutputs?.[model] === true
     );
     const selected =
       enabled.length === 1
         ? enabled[0]
-        : enabled.includes("local")
-        ? "local"
-        : enabled[0] || "local";
+        : enabled[0] || (globalThis.__eyewordTest ? "local" : "openai");
+    state.modelOutputs.local = selected === "local";
     for (const model of modelIds) {
       state.modelOutputs[model] = model === selected;
     }
@@ -3170,24 +3125,21 @@ each a precise visual color name and its closest sRGB hexadecimal value in
         throw new Error(response?.error || "Could not read API key status.");
       }
       state.keySettingsError = "";
-      applyApiKeyStatus(response.configured, response.locked);
+      applyApiKeyStatus(response.configured);
       applyModelOutputs(response.modelOutputs);
       state.customPrompt =
         typeof response.customPrompt === "string"
           ? response.customPrompt
           : "";
-      if (state.modelOutputs.local && "LanguageModel" in globalThis) {
+      if (globalThis.__eyewordTest && state.modelOutputs.local) {
         void warmModelSession({
           usesCustomPrompt: Boolean(state.customPrompt.trim()),
           announce: true
-        }).catch(() => {
-          // The selected-image flow will surface model errors.
-        });
+        }).catch(() => {});
       }
       logEvent("cloud.keys.status-loaded", {
         openaiConfigured: state.apiKeyConfigured.openai,
         geminiConfigured: state.apiKeyConfigured.gemini,
-        locked: state.apiKeysLocked,
         modelOutputs: { ...state.modelOutputs },
         customPromptCharacters: state.customPrompt.length
       });
@@ -3203,11 +3155,6 @@ each a precise visual color name and its closest sRGB hexadecimal value in
       state.keySettingsError =
         error?.message || "Could not connect to Visualese's service worker.";
       logEvent("cloud.keys.status-failed", errorDetails(error));
-      if (state.modelOutputs.local && "LanguageModel" in globalThis) {
-        void warmModelSession({ announce: true }).catch(() => {
-          // The selected-image flow will surface model errors.
-        });
-      }
       if (panel.style.display !== "none") {
         renderSettingsView();
       }
@@ -3228,12 +3175,8 @@ each a precise visual color name and its closest sRGB hexadecimal value in
         .querySelector("[data-eyeword-custom-prompt]")
         ?.value?.trim()
         .slice(0, 2000) || "";
-    const passphrase =
-      settingsView
-        .querySelector("[data-eyeword-passphrase]")
-        ?.value || "";
     const modelOutputs = Object.fromEntries(
-      ["local", "openai", "gemini"].map((model) => [
+      ["openai", "gemini"].map((model) => [
         model,
         Boolean(
           settingsView.querySelector(
@@ -3242,6 +3185,7 @@ each a precise visual color name and its closest sRGB hexadecimal value in
         )
       ])
     );
+    modelOutputs.local = false;
 
     logEvent("cloud.keys.save-start", {
       providers: Object.entries(keys)
@@ -3255,7 +3199,6 @@ each a precise visual color name and its closest sRGB hexadecimal value in
       const response = await chrome.runtime.sendMessage({
         type: "EYEWORD_SET_API_KEYS",
         keys,
-        passphrase,
         customPrompt,
         modelOutputs
       });
@@ -3270,27 +3213,19 @@ each a precise visual color name and its closest sRGB hexadecimal value in
           ? response.customPrompt
           : customPrompt;
       applyModelOutputs(response.modelOutputs || modelOutputs);
-      if (state.modelOutputs.local && "LanguageModel" in globalThis) {
-        void warmModelSession({
-          usesCustomPrompt: Boolean(state.customPrompt.trim())
-        }).catch(() => {
-          // The selected-image flow will surface model errors.
-        });
-      }
-      applyApiKeyStatus(response.configured, response.locked);
+      applyApiKeyStatus(response.configured);
       renderPanelBody();
       renderSettingsView();
       requestAnimationFrame(() => positionPanel(state.selectedImage));
       logEvent("cloud.keys.saved", {
         openaiConfigured: state.apiKeyConfigured.openai,
         geminiConfigured: state.apiKeyConfigured.gemini,
-        locked: state.apiKeysLocked,
         modelOutputs: { ...state.modelOutputs },
         customPromptCharacters: state.customPrompt.length
       });
       showToast("Settings saved");
       setSettingsOpen(false);
-      const modelsChanged = ["local", "openai", "gemini"].some(
+      const modelsChanged = ["openai", "gemini"].some(
         (model) =>
           previousModelOutputs[model] !== state.modelOutputs[model]
       );
@@ -3318,7 +3253,7 @@ each a precise visual color name and its closest sRGB hexadecimal value in
 
   async function persistModelOutputChange(input) {
     const model = input?.dataset?.eyewordModelOutput;
-    if (!["local", "openai", "gemini"].includes(model)) {
+    if (!["openai", "gemini"].includes(model)) {
       return;
     }
     const previousModelOutputs = { ...state.modelOutputs };
@@ -3327,11 +3262,12 @@ each a precise visual color name and its closest sRGB hexadecimal value in
       return;
     }
     const nextModelOutputs = Object.fromEntries(
-      ["local", "openai", "gemini"].map((candidate) => [
+      ["openai", "gemini"].map((candidate) => [
         candidate,
         candidate === model
       ])
     );
+    nextModelOutputs.local = false;
 
     applyModelOutputs(nextModelOutputs);
     renderPanelBody();
@@ -3380,16 +3316,12 @@ each a precise visual color name and its closest sRGB hexadecimal value in
     try {
       const response = await chrome.runtime.sendMessage({
         type: "EYEWORD_CLEAR_API_KEY",
-        provider,
-        passphrase:
-          settingsView
-            .querySelector("[data-eyeword-passphrase]")
-            ?.value || ""
+        provider
       });
       if (!response?.ok) {
         throw new Error(response?.error || "Could not clear the API key.");
       }
-      applyApiKeyStatus(response.configured, response.locked);
+      applyApiKeyStatus(response.configured);
       renderPanelBody();
       renderSettingsView();
       requestAnimationFrame(() => positionPanel(state.selectedImage));
@@ -4228,8 +4160,7 @@ each a precise visual color name and its closest sRGB hexadecimal value in
     logEvent(
       "extension.activated",
       {
-        imageCount: document.images.length,
-        languageModelPresent: "LanguageModel" in globalThis
+        imageCount: document.images.length
       },
       "Active — hover an image"
     );
@@ -4376,10 +4307,6 @@ each a precise visual color name and its closest sRGB hexadecimal value in
           elapsedMs: null
         };
         refreshProviderComparison(state.selectedImage);
-        return;
-      }
-      if (state.apiKeysLocked) {
-        setSettingsOpen(true);
         return;
       }
       logEvent("cloud.provider-run-clicked", {

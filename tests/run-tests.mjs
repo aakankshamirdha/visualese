@@ -23,10 +23,14 @@ const chromeBinary =
 
 const testResults = [];
 const allModelOutputs = {
-  local: true,
-  openai: false,
+  openai: true,
   gemini: false
 };
+const restoredCustomPrompt = `
+Describe the image in 4 to 5 terms using technical language used by graphic designers, architects, cinematographers etc. Or mention the real life material used in the graphic like pen type (ink, gel, ball point etc) or paper type (vellum, textured etc). Each term should be 2-3 words. No longer than that. Don't be scared to use technical terminology. The goal here is to tell users about the specifics of the image they have selected and introduce them to technical ways of describing that image precisely.
+
+Additionally make sure if you're using terms to describe colors and shades, you use specific terms like wheat or cobalt depending on the shade instead of broad color terms like brown or blue.
+`.trim();
 
 async function test(name, run) {
   try {
@@ -54,6 +58,9 @@ async function createBackgroundMessageHarness(options = {}) {
   const sessionValues = options.sessionValues || {};
   const storageArea = (values) => ({
     async get(key) {
+      if (Array.isArray(key)) {
+        return Object.fromEntries(key.map((item) => [item, values[item]]));
+      }
       return { [key]: values[key] };
     },
     async set(nextValues) {
@@ -564,6 +571,11 @@ async function shadowState(client) {
             ".model-output-title, .key-label, .passphrase-label, .prompt-label"
           ) || [])
         ].map((heading) => getComputedStyle(heading).fontFamily),
+        primarySettingsHeadingFontSizes: [
+          ...(root?.querySelectorAll(
+            ".model-output-title, .key-label, .passphrase-label, .prompt-label"
+          ) || [])
+        ].map((heading) => getComputedStyle(heading).fontSize),
         keyClearTexts: [
           ...(root?.querySelectorAll(".key-clear") || [])
         ].map((button) => button.textContent.trim()),
@@ -1063,7 +1075,7 @@ await test("manifest limits permanent network access and declares source-image a
     await readFile(join(extensionDir, "manifest.json"), "utf8")
   );
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.name, "Visualese — Session Visual Describer");
+  assert.equal(manifest.name, "Visualese — Visual Describer");
   assert.equal(manifest.version, "1.0.0");
   assert.equal(manifest.action.default_title, "Toggle Visualese");
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "storage"]);
@@ -1110,22 +1122,16 @@ await test("source stores keys only in extension-local storage with no webpage p
     assert.equal(source.includes(forbidden), false, `Found ${forbidden}`);
   }
   assertIncludes(background, "chrome.storage.local");
-  assertIncludes(background, "chrome.storage.session");
-  assertIncludes(background, "ENCRYPTED_CLOUD_KEYS_STORAGE_KEY");
-  assertIncludes(background, "UNLOCKED_CLOUD_KEYS_STORAGE_KEY");
-  assertIncludes(background, 'name: "AES-GCM"');
-  assertIncludes(background, 'name: "PBKDF2"');
-  assertIncludes(background, 'hash: "SHA-256"');
-  assertIncludes(background, "KEY_DERIVATION_ITERATIONS = 250_000");
+  assertIncludes(background, "CLOUD_KEYS_STORAGE_KEY");
   assertIncludes(background, 'accessLevel: "TRUSTED_CONTEXTS"');
-  assertIncludes(content, "data-eyeword-passphrase");
-  assertIncludes(content, "The passphrase is not stored.");
+  assert.equal(content.includes("data-eyeword-passphrase"), false);
+  assert.equal(content.includes("Passphrase"), false);
   assertIncludes(background, "CUSTOM_PROMPT_STORAGE_KEY");
   assert.equal(/console\.(warn|error)/.test(source), false);
   assert.equal(/fetch\s*\(\s*[`'"]https?:/i.test(content), false);
 });
 
-await test("source uses the scaled full image plus fast local and cloud analysis", async () => {
+await test("source uses the scaled full image plus GPT and Gemini analysis", async () => {
   const [background, content] = await Promise.all([
     readFile(join(extensionDir, "background.js"), "utf8"),
     readFile(join(extensionDir, "content.js"), "utf8")
@@ -1161,7 +1167,6 @@ await test("source uses the scaled full image plus fast local and cloud analysis
   assertIncludes(content, "panel.drag-start");
   assertIncludes(content, 'value: imageBlob');
   assertIncludes(content, "baseSession.clone");
-  assertIncludes(content, "warmModelSession({ announce: true })");
   assertIncludes(content, "omitResponseConstraintInput: true");
   assertIncludes(content, "IMAGE_PREP_TIMEOUT_MS = 15000");
   assertIncludes(content, "PROMPT_TIMEOUT_MS = 90000");
@@ -1329,7 +1334,7 @@ await test("source bundles Inter, JetBrains Mono, and Playwrite Norge while keep
   }
 });
 
-await test("background: API keys are encrypted at rest and usable after unlock", async () => {
+await test("background: API keys persist in extension-only local storage", async () => {
   const harness = await createBackgroundMessageHarness();
   const runtimeInfo = await harness.sendMessage({
     type: "EYEWORD_GET_RUNTIME_INFO"
@@ -1340,13 +1345,21 @@ await test("background: API keys are encrypted at rest and usable after unlock",
     storageLocalAvailable: true
   });
 
+  const initialStatus = await harness.sendMessage({
+    type: "EYEWORD_GET_API_KEY_STATUS"
+  });
+  assert.equal(initialStatus.customPrompt, restoredCustomPrompt);
+  assert.equal(
+    harness.localValues.eyewordCustomPrompt,
+    restoredCustomPrompt
+  );
+
   const saved = await harness.sendMessage({
     type: "EYEWORD_SET_API_KEYS",
     keys: {
       openai: "eyeword-background-test-key",
       gemini: ""
     },
-    passphrase: "visualese-test-passphrase",
     customPrompt: ""
   });
   assert.deepEqual(saved, {
@@ -1357,21 +1370,10 @@ await test("background: API keys are encrypted at rest and usable after unlock",
     customPrompt: "",
     modelOutputs: allModelOutputs
   });
-  assert.equal("eyewordCloudApiKeys" in harness.localValues, false);
-  const encrypted = harness.localValues.eyewordEncryptedCloudApiKeys;
-  assert.equal(encrypted.version, 1);
-  assert.equal(encrypted.kdf.name, "PBKDF2");
-  assert.equal(encrypted.kdf.hash, "SHA-256");
-  assert.equal(encrypted.cipher.name, "AES-GCM");
-  assert.equal(typeof encrypted.ciphertext, "string");
-  assert.equal(
-    JSON.stringify(encrypted).includes("eyeword-background-test-key"),
-    false
-  );
-  assert.equal(
-    harness.sessionValues.eyewordUnlockedCloudApiKeys.keys.openai,
-    "eyeword-background-test-key"
-  );
+  assert.deepEqual({ ...harness.localValues.visualeseCloudApiKeys }, {
+    openai: "eyeword-background-test-key",
+    gemini: ""
+  });
 
   const status = await harness.sendMessage({
     type: "EYEWORD_GET_API_KEY_STATUS"
@@ -1395,10 +1397,13 @@ await test("background: API keys are encrypted at rest and usable after unlock",
     locked: false,
     needsMigration: false
   });
-  assert.equal("eyewordEncryptedCloudApiKeys" in harness.localValues, false);
+  assert.deepEqual({ ...harness.localValues.visualeseCloudApiKeys }, {
+    openai: "",
+    gemini: ""
+  });
 });
 
-await test("background: encrypted keys survive updates and require one session unlock", async () => {
+await test("background: API keys survive updates without an unlock step", async () => {
   const persistentLocalValues = {};
   const persistentSessionValues = {};
   const firstWorker = await createBackgroundMessageHarness({
@@ -1411,10 +1416,8 @@ await test("background: encrypted keys survive updates and require one session u
       openai: "persistent-openai-key",
       gemini: "persistent-gemini-key"
     },
-    passphrase: "persistent-test-passphrase",
     customPrompt: "Prioritize typographic microstructure.",
     modelOutputs: {
-      local: false,
       openai: true,
       gemini: false
     }
@@ -1426,7 +1429,6 @@ await test("background: encrypted keys survive updates and require one session u
     needsMigration: false,
     customPrompt: "Prioritize typographic microstructure.",
     modelOutputs: {
-      local: false,
       openai: true,
       gemini: false
     }
@@ -1446,18 +1448,14 @@ await test("background: encrypted keys survive updates and require one session u
     needsMigration: false,
     customPrompt: "Prioritize typographic microstructure.",
     modelOutputs: {
-      local: false,
       openai: true,
       gemini: false
     }
   });
-  assert.equal("eyewordCloudApiKeys" in reloadedWorker.localValues, false);
-  assert.equal(
-    JSON.stringify(reloadedWorker.localValues).includes(
-      "persistent-openai-key"
-    ),
-    false
-  );
+  assert.deepEqual({ ...reloadedWorker.localValues.visualeseCloudApiKeys }, {
+    openai: "persistent-openai-key",
+    gemini: "persistent-gemini-key"
+  });
   assert.equal(
     reloadedWorker.localValues.eyewordCustomPrompt,
     "Prioritize typographic microstructure."
@@ -1465,7 +1463,6 @@ await test("background: encrypted keys survive updates and require one session u
   assert.deepEqual(
     { ...reloadedWorker.localValues.eyewordModelOutputs },
     {
-    local: false,
     openai: true,
     gemini: false
     }
@@ -1475,50 +1472,19 @@ await test("background: encrypted keys survive updates and require one session u
     localValues: persistentLocalValues,
     sessionValues: {}
   });
-  const lockedAfterUpdate = await updatedWorker.sendMessage({
+  const statusAfterUpdate = await updatedWorker.sendMessage({
     type: "EYEWORD_GET_API_KEY_STATUS"
   });
-  assert.deepEqual(lockedAfterUpdate, {
+  assert.deepEqual(statusAfterUpdate, {
     ok: true,
     configured: { openai: true, gemini: true },
-    locked: true,
+    locked: false,
     needsMigration: false,
     customPrompt: "Prioritize typographic microstructure.",
     modelOutputs: {
-      local: false,
       openai: true,
       gemini: false
     }
-  });
-  const wrongPassphrase = await updatedWorker.sendMessage({
-    type: "EYEWORD_SET_API_KEYS",
-    keys: { openai: "", gemini: "" },
-    passphrase: "incorrect-test-passphrase",
-    customPrompt: "Prioritize typographic microstructure.",
-    modelOutputs: {
-      local: false,
-      openai: true,
-      gemini: false
-    }
-  });
-  assert.equal(wrongPassphrase.ok, false);
-  assert.equal(wrongPassphrase.error, "Passphrase is incorrect.");
-  const unlockedAfterUpdate = await updatedWorker.sendMessage({
-    type: "EYEWORD_SET_API_KEYS",
-    keys: { openai: "", gemini: "" },
-    passphrase: "persistent-test-passphrase",
-    customPrompt: "Prioritize typographic microstructure.",
-    modelOutputs: {
-      local: false,
-      openai: true,
-      gemini: false
-    }
-  });
-  assert.equal(unlockedAfterUpdate.ok, true);
-  assert.equal(unlockedAfterUpdate.locked, false);
-  assert.deepEqual(unlockedAfterUpdate.configured, {
-    openai: true,
-    gemini: true
   });
 });
 
@@ -1527,7 +1493,6 @@ await test("background: model selection is normalized to exactly one provider", 
   const ambiguous = await harness.sendMessage({
     type: "EYEWORD_SET_MODEL_OUTPUTS",
     modelOutputs: {
-      local: true,
       openai: true,
       gemini: true
     }
@@ -1535,8 +1500,7 @@ await test("background: model selection is normalized to exactly one provider", 
   assert.deepEqual(ambiguous, {
     ok: true,
     modelOutputs: {
-      local: true,
-      openai: false,
+      openai: true,
       gemini: false
     }
   });
@@ -1544,7 +1508,6 @@ await test("background: model selection is normalized to exactly one provider", 
   const gemini = await harness.sendMessage({
     type: "EYEWORD_SET_MODEL_OUTPUTS",
     modelOutputs: {
-      local: false,
       openai: false,
       gemini: true
     }
@@ -1552,14 +1515,13 @@ await test("background: model selection is normalized to exactly one provider", 
   assert.deepEqual(gemini, {
     ok: true,
     modelOutputs: {
-      local: false,
       openai: false,
       gemini: true
     }
   });
 });
 
-await test("background: a passphrase migrates legacy plaintext keys", async () => {
+await test("background: legacy plaintext keys migrate to Visualese storage", async () => {
   const localValues = {};
   const sessionValues = {
     eyewordCloudApiKeys: {
@@ -1578,29 +1540,17 @@ await test("background: a passphrase migrates legacy plaintext keys", async () =
   assert.deepEqual(status, {
     ok: true,
     configured: { openai: true, gemini: false },
-    locked: true,
-    needsMigration: true,
-    customPrompt: "",
+    locked: false,
+    needsMigration: false,
+    customPrompt: restoredCustomPrompt,
     modelOutputs: allModelOutputs
   });
-  const migrated = await harness.sendMessage({
-    type: "EYEWORD_SET_API_KEYS",
-    keys: { openai: "", gemini: "" },
-    passphrase: "migration-test-passphrase",
-    customPrompt: "",
-    modelOutputs: allModelOutputs
+  assert.deepEqual({ ...harness.localValues.visualeseCloudApiKeys }, {
+    openai: "legacy-openai-key",
+    gemini: ""
   });
-  assert.equal(migrated.ok, true);
-  assert.equal(migrated.locked, false);
-  assert.equal(
-    JSON.stringify(harness.localValues).includes("legacy-openai-key"),
-    false
-  );
   assert.equal("eyewordCloudApiKeys" in harness.sessionValues, false);
-  assert.equal(
-    harness.sessionValues.eyewordUnlockedCloudApiKeys.keys.openai,
-    "legacy-openai-key"
-  );
+  assert.equal("eyewordUnlockedCloudApiKeys" in harness.sessionValues, false);
 });
 
 await test("background: Gemini sends the structured-output MIME enum accepted by v1beta", async () => {
@@ -1816,7 +1766,7 @@ try {
       state.supportingTextColor,
       "rgb(163, 163, 163)"
     );
-    assert.equal(state.subtitleFontSize, state.titleFontSize);
+    assert.equal(state.subtitleFontSize, "11px");
     assert.equal(state.subtitleColor, "rgb(163, 163, 163)");
     assert.match(state.subtitleFontFamily, /Playwrite NO/i);
     assert.equal(state.hoverLabelBackground, "rgb(10, 10, 10)");
@@ -1855,7 +1805,7 @@ try {
       state.supportingTextColor,
       "rgb(163, 163, 163)"
     );
-    assert.equal(state.subtitleFontSize, state.titleFontSize);
+    assert.equal(state.subtitleFontSize, "11px");
     assert.equal(state.subtitleColor, "rgb(163, 163, 163)");
     assert.match(state.subtitleFontFamily, /Playwrite NO/i);
     assert.equal(state.hoverLabelBackground, "rgb(255, 255, 255)");
@@ -2140,8 +2090,6 @@ try {
         ).click();
         root.querySelector('[data-eyeword-key="openai"]').value =
           "gif-openai-key";
-        root.querySelector("[data-eyeword-passphrase]").value =
-          "browser-test-passphrase";
         root.querySelector("[data-eyeword-save-keys]").click();
         return true;
       })()
@@ -2194,7 +2142,7 @@ try {
     assert.equal(state.hostVersion, "1.0.0");
     assert.match(state.panelText, /Visualese/i);
     assert.match(state.panelText, /The language of visuals/i);
-    assert.equal(state.subtitleFontSize, "13px");
+    assert.equal(state.subtitleFontSize, "11px");
     assert.match(state.subtitleFontFamily, /Playwrite NO/i);
     assert.doesNotMatch(state.panelText, /Visual analysis|v0\.6\.2/i);
     assert.equal(/bookmark/i.test(state.panelText), false);
@@ -2540,6 +2488,12 @@ try {
       "uppercase"
     ]);
     assert.equal(
+      openState.primarySettingsHeadingFontSizes.every(
+        (fontSize) => fontSize === "10px"
+      ),
+      true
+    );
+    assert.equal(
       openState.settingsHeadingFontFamilies.every((family) =>
         /Visualese JetBrains Mono/i.test(family)
       ),
@@ -2549,12 +2503,10 @@ try {
     assert.equal(openState.passphraseInputCount, 0);
     assert.deepEqual(openState.cloudDisclosureTexts, []);
     assert.deepEqual(openState.modelOutputStates, {
-      local: true,
       openai: false,
       gemini: false
     });
     assert.deepEqual(openState.modelToggleInputTypes, [
-      "radio",
       "radio",
       "radio"
     ]);
@@ -2567,31 +2519,21 @@ try {
     assert.equal(openState.modelToggleGroupSlot, "toggle-group");
     assert.equal(openState.modelToggleGroupBorderWidth, "1px");
     assert.deepEqual(openState.modelToggleItemLabels, [
-      "Chrome Local",
       "GPT",
       "Gemini"
     ]);
     assert.deepEqual(openState.modelToggleItemSlots, [
       "toggle-group-item",
-      "toggle-group-item",
       "toggle-group-item"
     ]);
-    assert.equal(openState.modelToggleItemRects.length, 3);
+    assert.equal(openState.modelToggleItemRects.length, 2);
     assert.equal(
       openState.modelToggleItemRects[0].top,
       openState.modelToggleItemRects[1].top
     );
-    assert.equal(
-      openState.modelToggleItemRects[1].top,
-      openState.modelToggleItemRects[2].top
-    );
     assert.ok(
       openState.modelToggleItemRects[0].right <
         openState.modelToggleItemRects[1].left
-    );
-    assert.ok(
-      openState.modelToggleItemRects[1].right <
-        openState.modelToggleItemRects[2].left
     );
     assert.equal(openState.titleTagName, "BUTTON");
     assert.equal(openState.titleAriaLabel, "Back to main view");
@@ -2611,7 +2553,6 @@ try {
         : null;
     });
     assert.deepEqual(openaiState.modelOutputStates, {
-      local: false,
       openai: true,
       gemini: false
     });
@@ -2622,11 +2563,15 @@ try {
     assert.deepEqual(openaiState.settingsHeadingTexts, [
       "Model",
       "OpenAI API key",
-      "Passphrase",
       "Custom prompt"
     ]);
-    assert.equal(openaiState.passphraseInputCount, 1);
-    assert.deepEqual(openaiState.passphraseInputTypes, ["password"]);
+    assert.equal(openaiState.passphraseInputCount, 0);
+    assert.equal(
+      openaiState.primarySettingsHeadingFontSizes.every(
+        (fontSize) => fontSize === "10px"
+      ),
+      true
+    );
     assert.equal(
       openaiState.settingsHeadingFontFamilies.every((family) =>
         /Visualese JetBrains Mono/i.test(family)
@@ -2648,7 +2593,6 @@ try {
         : null;
     });
     assert.deepEqual(geminiState.modelOutputStates, {
-      local: false,
       openai: false,
       gemini: true
     });
@@ -2659,36 +2603,15 @@ try {
     assert.deepEqual(geminiState.settingsHeadingTexts, [
       "Model",
       "Gemini API key",
-      "Passphrase",
       "Custom prompt"
     ]);
-    assert.equal(geminiState.passphraseInputCount, 1);
+    assert.equal(geminiState.passphraseInputCount, 0);
     assert.equal(
       geminiState.settingsHeadingFontFamilies.every((family) =>
         /Visualese JetBrains Mono/i.test(family)
       ),
       true
     );
-
-    await browserRun.client.evaluate(`
-      document
-        .getElementById("eyeword-session-root")
-        .shadowRoot
-        .querySelector('[data-eyeword-model-output="local"]')
-        .click()
-    `);
-    const localState = await waitFor(async () => {
-      const value = await shadowState(browserRun.client);
-      return value.test.modelOutputSaveCalls === saveCallsBefore + 3
-        ? value
-        : null;
-    });
-    assert.deepEqual(localState.modelOutputStates, {
-      local: true,
-      openai: false,
-      gemini: false
-    });
-    assert.deepEqual(localState.visibleApiKeyProviders, []);
 
     await browserRun.client.evaluate(`
       document
@@ -2702,7 +2625,7 @@ try {
     assert.equal(closedState.settingsViewOpen, "false");
     assert.equal(closedState.settingsLabel, "Open settings");
     assert.equal(closedState.panelBodyDisplay, "block");
-    assert.match(closedState.panelBodyText, /Chrome Prompt API/i);
+    assert.match(closedState.panelBodyText, /Gemini 3\.6 Flash/i);
     assert.match(closedState.debugText, /settings\.closed-from-title/);
   });
 
@@ -2773,8 +2696,6 @@ try {
         ).click();
         root.querySelector('[data-eyeword-key="openai"]').value =
           "test-openai-session-key";
-        root.querySelector("[data-eyeword-passphrase]").value =
-          "browser-test-passphrase";
         root.querySelector("[data-eyeword-custom-prompt]").value =
           "Prioritize editorial typography and analog print-process evidence.";
         root.querySelector("[data-eyeword-save-keys]").click();
@@ -2793,9 +2714,6 @@ try {
     assert.equal(state.test.openaiCalls, 1);
     assert.equal(state.test.geminiCalls, 0);
     assert.equal(state.test.keySaveCalls, 1);
-    assert.deepEqual(state.test.savedPassphrases, [
-      "browser-test-passphrase"
-    ]);
     assert.equal(state.test.cloudReceivedJpeg, true);
     assert.equal(state.test.cloudReceivedSchema, true);
     assert.equal(state.test.cloudReceivedKeyField, false);
@@ -2866,8 +2784,6 @@ try {
         ).click();
         root.querySelector('[data-eyeword-key="gemini"]').value =
           "test-gemini-session-key";
-        root.querySelector("[data-eyeword-passphrase]").value =
-          "browser-test-passphrase";
         root.querySelector("[data-eyeword-save-keys]").click();
         return true;
       })()
@@ -2988,8 +2904,6 @@ try {
         ).click();
         root.querySelector('[data-eyeword-key="openai"]').value =
           "loading-openai-key";
-        root.querySelector("[data-eyeword-passphrase]").value =
-          "browser-test-passphrase";
         root.querySelector("[data-eyeword-save-keys]").click();
         return true;
       })()
@@ -3062,7 +2976,6 @@ try {
       return value.test.modelOutputSaveCalls === 1 ? value : null;
     });
     assert.deepEqual(persisted.modelOutputStates, {
-      local: false,
       openai: true,
       gemini: false
     });
@@ -3104,8 +3017,6 @@ try {
         ).click();
         root.querySelector('[data-eyeword-key="openai"]').value =
           "single-model-openai-key";
-        root.querySelector("[data-eyeword-passphrase]").value =
-          "browser-test-passphrase";
         root.querySelector("[data-eyeword-save-keys]").click();
         return true;
       })()
@@ -3141,32 +3052,32 @@ try {
           .shadowRoot;
         root.querySelector(".settings-toggle").click();
         root.querySelector(
-          '[data-eyeword-model-output="local"]'
+          '[data-eyeword-model-output="gemini"]'
         ).click();
+        root.querySelector('[data-eyeword-key="gemini"]').value =
+          "single-model-gemini-key";
         root.querySelector("[data-eyeword-save-keys]").click();
         return true;
       })()
     `);
     await dispatch(browserRun.client, "image-a", "click");
-    const localOnly = await waitFor(async () => {
+    const geminiOnly = await waitFor(async () => {
       const value = await shadowState(browserRun.client);
       return value.test.keySaveCalls === 2 &&
-        value.test.fastPromptCalls === 1 &&
-        /hard-edged figure-ground separation/i.test(value.panelText)
+        value.test.geminiCalls >= 1 &&
+        /planar object staging/i.test(value.panelText)
         ? value
         : null;
     });
-    assert.equal(localOnly.test.promptCalls, 1);
-    assert.equal(localOnly.test.openaiCalls, 1);
-    assert.equal(localOnly.test.geminiCalls, 0);
-    assert.match(localOnly.panelText, /Chrome Prompt API/i);
-    assert.doesNotMatch(localOnly.panelText, /GPT-5\.6 Sol|Gemini 3\.6 Flash/i);
-    assert.deepEqual(localOnly.modelOutputStates, {
-      local: true,
+    assert.equal(geminiOnly.test.openaiCalls, 1);
+    assert.ok(geminiOnly.test.geminiCalls >= 1);
+    assert.doesNotMatch(geminiOnly.panelText, /GPT-5\.6 Sol/i);
+    assert.match(geminiOnly.panelText, /Gemini 3\.6 Flash/i);
+    assert.deepEqual(geminiOnly.modelOutputStates, {
       openai: false,
-      gemini: false
+      gemini: true
     });
-    assert.equal(localOnly.modelDividerCount, 0);
+    assert.equal(geminiOnly.modelDividerCount, 0);
   });
 
   await test("browser: slow full-image preparation keeps the loading card visible", async () => {

@@ -19,10 +19,9 @@ Injects the selector and floating results interface into the active tab after
 the user activates Visualese.
 
 **storage**
-Stores the selected model and optional custom prompt, plus passphrase-encrypted
-cloud API keys, in the current Chrome profile. Decrypted keys remain only in
-Chrome's in-memory session storage after unlock. Selected visuals and results
-are not stored.
+Stores the selected model, optional custom prompt, and cloud API keys in
+extension-only storage in the current Chrome profile. Selected visuals and
+results are not stored.
 
 **Host access: api.openai.com**
 Required only when the user selects GPT. Sends the selected visual and prompt
@@ -58,10 +57,8 @@ information, personal communications, location, contacts, or form data.
   to the chosen processor—OpenAI or Google—only to provide the analysis.
 - No human review is provided by Visualese.
 - Selected visuals and results are ephemeral and page-session-only.
-- API keys are encrypted with AES-GCM using a key derived from the user's
-  passphrase with PBKDF2 before local storage. The passphrase is never stored.
-- Decrypted keys exist only in Chrome's in-memory session storage after unlock
-  and are cleared on browser restart, extension reload, or extension update.
+- API keys are stored in extension-only Chrome storage and remain there until
+  the user clears them or removes Visualese.
 - Model choice and custom prompt are stored locally in the Chrome profile.
 
 Certify compliance with the Chrome Web Store User Data Policy Limited Use
@@ -76,8 +73,7 @@ structured descriptor data and never executed.
 
 ## Disclosure note for August 2026 policy
 
-The Store listing prominently explains local versus cloud processing. The
-Settings view repeats the provider-specific disclosure and encryption notice
-immediately beside the API key and passphrase fields. If data handling changes, update
-the extension disclosure, Store listing, privacy form, and privacy policy
-before releasing that change.
+The Store listing prominently explains cloud processing. The Settings view
+repeats the provider-specific disclosure beside the API key field. If data
+handling changes, update the extension disclosure, Store listing, privacy
+form, and privacy policy before releasing that change.

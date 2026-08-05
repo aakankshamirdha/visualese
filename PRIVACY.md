@@ -20,9 +20,6 @@ precise location, financial information, health information, or contacts.
 
 ## How the data is used
 
-- With **Chrome Local**, the selected visual and prompt are processed by
-  Chrome's on-device Prompt API. They are not sent to Visualese or a third
-  party by the extension.
 - With **GPT**, the selected visual and prompt are sent directly over HTTPS to
   OpenAI using the API key you provide.
 - With **Gemini**, the selected visual and prompt are sent directly over HTTPS
@@ -38,14 +35,9 @@ humans to read selected visuals or prompts.
   current page session. Visualese does not save them.
 - The custom prompt and selected model are stored in `chrome.storage.local` in
   the current Chrome profile.
-- API keys are encrypted before they are stored in `chrome.storage.local`.
-  Visualese derives an encryption key from the user's passphrase with PBKDF2
-  and encrypts the API keys with AES-GCM. The passphrase is not stored.
-- After the user enters the passphrase, decrypted keys remain only in
-  Chrome's in-memory `chrome.storage.session` area. They are cleared when the
-  browser restarts or Visualese is disabled, reloaded, or updated. The user
-  then unlocks the saved keys by entering the passphrase again; the API keys
-  do not need to be re-entered.
+- API keys are stored in Visualese's extension-only `chrome.storage.local`
+  area so they survive browser and extension updates. Websites cannot access
+  this storage.
 - Users can clear a cloud key from Settings. Removing the extension deletes its
   Chrome-managed local storage.
 - OpenAI and Google process cloud requests under their own terms and data

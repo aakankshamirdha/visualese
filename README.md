@@ -6,8 +6,8 @@ and request features in the
 
 Visualese is a focused Manifest V3 Chrome extension that highlights webpage
 images, animated GIFs, and paused video frames, then generates precise
-visual-style vocabulary with the user's choice of Chrome's on-device Prompt
-API, GPT-5.6 Sol, or Gemini 3.6 Flash.
+visual-style vocabulary with the user's choice of GPT-5.6 Sol or Gemini 3.6
+Flash.
 
 It has no build step, dependencies, Visualese server, or persistent image
 library. Only user settings—API keys, the custom prompt, and selected model—are
@@ -36,12 +36,10 @@ do not automatically restart merely because their source file changed.
    visibly freezes its current frame while that frame is analyzed. The default
    returns 8–10 technical descriptor phrases.
 5. Click the settings icon beside the panel's Close button. Choose exactly one
-   model: Chrome Local, GPT, or Gemini. GPT shows its OpenAI API-key field,
-   Gemini shows its Gemini API-key field, and Chrome Local requires no key.
-   For a cloud model, enter the API key and a passphrase of at least eight
-   characters. Optionally add a custom analysis prompt, then click **Save**.
-   After a browser restart or Visualese update, enter only the passphrase and
-   click **Save** to unlock the encrypted key again.
+   model: GPT or Gemini. GPT shows its OpenAI API-key field and Gemini shows its
+   Gemini API-key field. Enter the API key, optionally add a custom analysis
+   prompt, then click **Save**. The key remains available after browser and
+   Visualese updates until you clear it.
 6. Click another visual to describe it, press Escape to turn Visualese off, or
    click the toolbar icon again.
 
@@ -93,17 +91,10 @@ globalThis.__eyewordSessionVisualDescriber.getDiagnostics()
 The logs are held in memory only and disappear when the page navigates or
 refreshes. They do not contain image pixels or image URLs.
 
-## On-device description support
+## Image preparation
 
-Visualese uses Chrome's built-in `LanguageModel` Prompt API with image input. On a
-supported device, Chrome may download its on-device model the first time the
-feature is used. The card shows download progress when Chrome reports it.
-
-Visualese prepares one reusable model session as soon as it is activated. Each
-selection clones that warm session instead of creating a new model session. It
-also downsizes the full intrinsic image to a maximum edge of 768 pixels and
-requests only the technical descriptor tags first. Detailed categories run as
-a separate, optional request so the first useful result appears sooner.
+Visualese downsizes the full intrinsic image to a maximum edge of 768 pixels
+before sending it directly to the selected provider for analysis.
 
 The descriptor profile is written for professional visual practitioners. It
 uses evidence-based vocabulary from graphic design, motion design,
@@ -114,8 +105,8 @@ than displayed.
 Visualese reads the selected `<img>` element's `currentSrc` (or `src`), decodes
 the full intrinsic bitmap, and proportionally scales the entire image to a
 maximum 768-pixel edge. It never substitutes a visible-viewport screenshot or
-crop. The temporary JPEG is used by Chrome's local model and, only when a cloud
-model is configured, sent directly to that provider. It is not saved.
+crop. The temporary JPEG is sent directly to the selected provider. It is not
+saved.
 
 When the image lives on a different origin, Chrome asks for access to that
 specific image host on first use. This access is declared as optional rather
@@ -123,12 +114,8 @@ than permanent. Visualese fetches without page cookies, so protected or
 cookie-only image sources fail with an explicit message instead of silently
 analyzing a crop.
 
-If the API or model is unavailable, the card shows an explicit unsupported
-message. Visualese never sends the image to its own server.
-
-Current Prompt API requirements and availability are documented at:
-
-https://developer.chrome.com/docs/ai/prompt-api
+If the API or model is unavailable, the card shows an explicit error message.
+Visualese never sends the image to its own server.
 
 ## Cloud comparisons
 
@@ -148,18 +135,14 @@ response schema remains an API-level formatting constraint so results can be
 shown as the same descriptor pills. A selected cloud model receives the
 full-image 768-pixel JPEG.
 
-API keys are entered inside Visualese's closed Shadow DOM. A passphrase-derived
-key encrypts them with AES-GCM before the ciphertext is written to
-`chrome.storage.local`; the passphrase is never stored. After unlock, plaintext
-keys remain only in Chrome's in-memory `chrome.storage.session` area so the
-service worker can use them without repeatedly asking during the same browser
-session. Browser restart, extension reload, or extension update locks the keys
-again. Enter the passphrase once to unlock them; the API keys do not need to be
-re-entered. Keys are never written to IndexedDB, web-page local storage, the
-page DOM outside the closed Shadow DOM, or logs.
+API keys are entered inside Visualese's closed Shadow DOM and stored in
+extension-only `chrome.storage.local` so they survive browser and Visualese
+updates. Websites cannot access that storage. Keys are never written to
+IndexedDB, web-page local storage, the page DOM outside the closed Shadow DOM,
+or logs.
 
-The settings menu has a single-choice model selector for Chrome Local, GPT,
-and Gemini. Only the selected model appears in the result panel or receives an
+The settings menu has a single-choice model selector for GPT and Gemini. Only
+the selected model appears in the result panel or receives an
 analysis request. The selection uses the same `chrome.storage.local` settings
 store and survives extension reloads and updates. Changing it removes the
 previous model's result immediately; any late result is ignored.
@@ -205,16 +188,15 @@ activate Visualese again.
 - Once opened, the panel remains fixed at the same browser coordinates while
   the webpage scrolls. It moves only when the user drags the Visualese title bar;
   dragging is constrained to the visible viewport.
-- The warm model session is retained while the current document remains open.
 - Keyboard, text-input, focus, pointer, and clipboard events originating in
   Visualese's panel are stopped before they can trigger shortcuts or interactions
   on the underlying webpage.
 - Cloud API keys persist in the current Chrome profile; results remain
   page-session-only.
-- Exactly one of Chrome Local, GPT, or Gemini can be selected in settings; the
+- Exactly one of GPT or Gemini can be selected in settings; the
   choice persists in the current Chrome profile.
-- The optional custom prompt persists with the keys and applies to local and
-  cloud analyses.
+- The optional custom prompt persists with the keys and applies to the selected
+  provider.
 - Refreshing or navigating clears the interface and results, while configured
   keys remain until the user clicks **Clear** or removes Visualese.
 
@@ -230,8 +212,7 @@ activate Visualese again.
   unsupported image formats cannot be prepared. For cross-origin video,
   Visualese can fall back to cropping the visible paused viewport from the
   current tab.
-- GPT and Gemini require the user's corresponding API key; Chrome Local does
-  not require an API key.
+- GPT and Gemini require the user's corresponding API key.
 - There is no saving, export, search, Figma integration, Notion integration, or
   synchronization.
 
@@ -261,21 +242,18 @@ Covered browser behaviors include:
 
 - Hover highlighting without analysis
 - Full intrinsic source-image decoding to an image `Blob`
-- Reusable model-session warm-up and per-selection cloning
 - 768-pixel analysis-image downscaling
 - Default 8–10 technical-tag rendering plus custom 1–20-pill output control
-- Mutually exclusive Chrome Local, GPT, and Gemini model selection
+- Mutually exclusive GPT and Gemini model selection
 - Conditional API-key fields for only the selected cloud model
 - Persistent model choice that suppresses unselected requests and sections
 - Cloud request shape, fast-mode parameters, and API-key log redaction
 - GIF frame freezing, visible-frame capture fallback, analysis, and resume
   cleanup
-- Model-download progress
 - Visible stage reporting and copyable interaction logs
 - Slow full-image preparation visibility and image/model timeouts
 - Replacing the current selection without caching or bookmarking
 - Toggle and Escape cleanup
-- Unsupported Prompt API handling
 - Source-image failure handling without extension-console errors
 - Cancellation so an older result cannot overwrite a newer selection
 

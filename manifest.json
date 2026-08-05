@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Visualese — Session Visual Describer",
+  "name": "Visualese — Visual Describer",
   "short_name": "Visualese",
   "version": "1.0.0",
   "description": "Select images, GIFs, and paused video frames to learn precise visual-design vocabulary.",
