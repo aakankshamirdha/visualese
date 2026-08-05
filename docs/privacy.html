@@ -49,11 +49,14 @@
 
       <h2>Storage and retention</h2>
       <p>Selected visuals and generated descriptors exist only in memory for
-      the current page session. Model choice, optional prompt, and API keys are
-      stored in <code>chrome.storage.local</code> in the current Chrome profile.
-      Visualese does not add application-level encryption to that storage.
-      Users can clear a key in Settings; removing the extension deletes its
-      Chrome-managed storage.</p>
+      the current page session. Model choice and the optional prompt are stored
+      in <code>chrome.storage.local</code>. API keys are encrypted with AES-GCM
+      using a key derived from the user's passphrase with PBKDF2 before they
+      are stored there. The passphrase is not stored. After unlock, decrypted
+      keys remain only in Chrome's in-memory <code>chrome.storage.session</code>
+      area and are cleared on browser restart, extension reload, or extension
+      update. Users can clear a key in Settings; removing the extension deletes
+      its Chrome-managed storage.</p>
 
       <h2>Limited Use</h2>
       <p>Visualese's use of information received from browser permissions

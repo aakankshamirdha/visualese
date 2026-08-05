@@ -10,11 +10,17 @@ const CLOUD_REQUEST_TIMEOUT_MS = 45_000;
 const BUILD_VERSION = "1.0.0";
 const MAX_ANALYSIS_EDGE = 768;
 const MAX_SOURCE_IMAGE_BYTES = 25 * 1024 * 1024;
-const CLOUD_KEYS_STORAGE_KEY = "eyewordCloudApiKeys";
+const LEGACY_CLOUD_KEYS_STORAGE_KEY = "eyewordCloudApiKeys";
+const ENCRYPTED_CLOUD_KEYS_STORAGE_KEY = "eyewordEncryptedCloudApiKeys";
+const UNLOCKED_CLOUD_KEYS_STORAGE_KEY = "eyewordUnlockedCloudApiKeys";
 const CUSTOM_PROMPT_STORAGE_KEY = "eyewordCustomPrompt";
 const MODEL_OUTPUTS_STORAGE_KEY = "eyewordModelOutputs";
 const MODEL_IDS = ["local", "openai", "gemini"];
 const MAX_CUSTOM_PROMPT_CHARACTERS = 2_000;
+const KEY_ENCRYPTION_VERSION = 1;
+const KEY_DERIVATION_ITERATIONS = 250_000;
+const MIN_PASSPHRASE_CHARACTERS = 8;
+const KEY_ENCRYPTION_CONTEXT = "Visualese cloud API keys v1";
 const cloudRequestControllers = new Map();
 
 function logBackground(event, details = {}) {
@@ -25,57 +31,311 @@ function isRestrictedPage(url = "") {
   return RESTRICTED_PROTOCOLS.some((protocol) => url.startsWith(protocol));
 }
 
-async function getCloudApiKeys() {
-  const stored = await chrome.storage.local.get(CLOUD_KEYS_STORAGE_KEY);
-  let keys = stored?.[CLOUD_KEYS_STORAGE_KEY];
-
-  if ((!keys || typeof keys !== "object") && chrome.storage?.session) {
-    const legacyStored = await chrome.storage.session.get(
-      CLOUD_KEYS_STORAGE_KEY
-    );
-    const legacyKeys = legacyStored?.[CLOUD_KEYS_STORAGE_KEY];
-    if (legacyKeys && typeof legacyKeys === "object") {
-      keys = legacyKeys;
-      await chrome.storage.local.set({
-        [CLOUD_KEYS_STORAGE_KEY]: legacyKeys
-      });
-      await chrome.storage.session.remove(CLOUD_KEYS_STORAGE_KEY);
-    }
-  }
-
+function normalizeCloudApiKeys(keys) {
   return {
     openai: typeof keys?.openai === "string" ? keys.openai : "",
     gemini: typeof keys?.gemini === "string" ? keys.gemini : ""
   };
 }
 
-async function setCloudApiKeys(input = {}) {
-  const current = await getCloudApiKeys();
-  const next = { ...current };
-  for (const provider of ["openai", "gemini"]) {
-    if (typeof input[provider] === "string" && input[provider].trim()) {
-      next[provider] = input[provider].trim();
-    }
-  }
-  await chrome.storage.local.set({
-    [CLOUD_KEYS_STORAGE_KEY]: next
-  });
+function configuredCloudApiKeys(keys) {
+  const normalized = normalizeCloudApiKeys(keys);
   return {
-    openai: Boolean(next.openai),
-    gemini: Boolean(next.gemini)
+    openai: Boolean(normalized.openai),
+    gemini: Boolean(normalized.gemini)
   };
 }
 
-async function clearCloudApiKey(provider) {
-  const current = await getCloudApiKeys();
-  current[provider] = "";
-  await chrome.storage.local.set({
-    [CLOUD_KEYS_STORAGE_KEY]: current
-  });
+function bytesToBase64(bytes) {
+  let value = "";
+  for (const byte of bytes) value += String.fromCharCode(byte);
+  return btoa(value);
+}
+
+function base64ToBytes(value) {
+  const decoded = atob(value);
+  return Uint8Array.from(decoded, (character) => character.charCodeAt(0));
+}
+
+async function getLegacyCloudApiKeys() {
+  const [localStored, sessionStored] = await Promise.all([
+    chrome.storage.local.get(LEGACY_CLOUD_KEYS_STORAGE_KEY),
+    chrome.storage.session.get(LEGACY_CLOUD_KEYS_STORAGE_KEY)
+  ]);
+  const localKeys = localStored?.[LEGACY_CLOUD_KEYS_STORAGE_KEY];
+  const sessionKeys = sessionStored?.[LEGACY_CLOUD_KEYS_STORAGE_KEY];
+  return normalizeCloudApiKeys(
+    localKeys && typeof localKeys === "object" ? localKeys : sessionKeys
+  );
+}
+
+async function getEncryptedCloudApiKeys() {
+  const stored = await chrome.storage.local.get(
+    ENCRYPTED_CLOUD_KEYS_STORAGE_KEY
+  );
+  const payload = stored?.[ENCRYPTED_CLOUD_KEYS_STORAGE_KEY];
+  return payload && typeof payload === "object" ? payload : null;
+}
+
+async function getUnlockedCloudApiKeys() {
+  const stored = await chrome.storage.session.get(
+    UNLOCKED_CLOUD_KEYS_STORAGE_KEY
+  );
+  const unlocked = stored?.[UNLOCKED_CLOUD_KEYS_STORAGE_KEY];
+  if (!unlocked || typeof unlocked !== "object") return null;
+  if (typeof unlocked.key !== "string" || !unlocked.key) return null;
   return {
-    openai: Boolean(current.openai),
-    gemini: Boolean(current.gemini)
+    key: unlocked.key,
+    keys: normalizeCloudApiKeys(unlocked.keys)
   };
+}
+
+async function deriveCloudEncryptionKey(passphrase, salt, extractable) {
+  const material = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(passphrase),
+    "PBKDF2",
+    false,
+    ["deriveKey"]
+  );
+  return crypto.subtle.deriveKey(
+    {
+      name: "PBKDF2",
+      hash: "SHA-256",
+      salt,
+      iterations: KEY_DERIVATION_ITERATIONS
+    },
+    material,
+    { name: "AES-GCM", length: 256 },
+    extractable,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function importCloudEncryptionKey(encodedKey) {
+  return crypto.subtle.importKey(
+    "raw",
+    base64ToBytes(encodedKey),
+    { name: "AES-GCM" },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function rememberUnlockedCloudApiKeys(keys, encryptionKey) {
+  const exportedKey = new Uint8Array(
+    await crypto.subtle.exportKey("raw", encryptionKey)
+  );
+  await chrome.storage.session.set({
+    [UNLOCKED_CLOUD_KEYS_STORAGE_KEY]: {
+      key: bytesToBase64(exportedKey),
+      keys: normalizeCloudApiKeys(keys)
+    }
+  });
+}
+
+async function encryptCloudApiKeys(keys, encryptionKey, salt) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt(
+    {
+      name: "AES-GCM",
+      iv,
+      additionalData: new TextEncoder().encode(KEY_ENCRYPTION_CONTEXT)
+    },
+    encryptionKey,
+    new TextEncoder().encode(JSON.stringify(normalizeCloudApiKeys(keys)))
+  );
+  return {
+    version: KEY_ENCRYPTION_VERSION,
+    kdf: {
+      name: "PBKDF2",
+      hash: "SHA-256",
+      iterations: KEY_DERIVATION_ITERATIONS,
+      salt: bytesToBase64(salt)
+    },
+    cipher: {
+      name: "AES-GCM",
+      iv: bytesToBase64(iv)
+    },
+    ciphertext: bytesToBase64(new Uint8Array(ciphertext)),
+    configured: configuredCloudApiKeys(keys)
+  };
+}
+
+async function decryptCloudApiKeys(payload, encryptionKey) {
+  if (
+    payload?.version !== KEY_ENCRYPTION_VERSION ||
+    payload?.kdf?.name !== "PBKDF2" ||
+    payload?.cipher?.name !== "AES-GCM" ||
+    typeof payload?.ciphertext !== "string"
+  ) {
+    throw new Error("The saved API-key data is invalid.");
+  }
+  const plaintext = await crypto.subtle.decrypt(
+    {
+      name: "AES-GCM",
+      iv: base64ToBytes(payload.cipher.iv),
+      additionalData: new TextEncoder().encode(KEY_ENCRYPTION_CONTEXT)
+    },
+    encryptionKey,
+    base64ToBytes(payload.ciphertext)
+  );
+  return normalizeCloudApiKeys(
+    JSON.parse(new TextDecoder().decode(plaintext))
+  );
+}
+
+function validatePassphrase(passphrase) {
+  if (passphrase.length < MIN_PASSPHRASE_CHARACTERS) {
+    throw new Error("Use a passphrase with at least 8 characters.");
+  }
+}
+
+async function unlockEncryptedCloudApiKeys(payload, passphrase) {
+  validatePassphrase(passphrase);
+  const salt = base64ToBytes(payload.kdf.salt);
+  const encryptionKey = await deriveCloudEncryptionKey(
+    passphrase,
+    salt,
+    true
+  );
+  try {
+    const keys = await decryptCloudApiKeys(payload, encryptionKey);
+    await rememberUnlockedCloudApiKeys(keys, encryptionKey);
+    return { keys, encryptionKey, salt };
+  } catch {
+    throw new Error("Passphrase is incorrect.");
+  }
+}
+
+async function getCloudApiKeyStatus() {
+  const [payload, unlocked, legacyKeys] = await Promise.all([
+    getEncryptedCloudApiKeys(),
+    getUnlockedCloudApiKeys(),
+    getLegacyCloudApiKeys()
+  ]);
+  const configured = payload?.configured
+    ? {
+        openai: Boolean(payload.configured.openai),
+        gemini: Boolean(payload.configured.gemini)
+      }
+    : configuredCloudApiKeys(legacyKeys);
+  return {
+    configured,
+    locked:
+      (configured.openai || configured.gemini) && !Boolean(unlocked),
+    needsMigration: !payload && (configured.openai || configured.gemini)
+  };
+}
+
+async function getCloudApiKeys() {
+  return (await getUnlockedCloudApiKeys())?.keys || {
+    openai: "",
+    gemini: ""
+  };
+}
+
+async function setCloudApiKeys(input = {}, passphraseInput = "") {
+  const passphrase =
+    typeof passphraseInput === "string" ? passphraseInput : "";
+  const newKeys = normalizeCloudApiKeys(input);
+  const hasNewKey = Boolean(newKeys.openai || newKeys.gemini);
+  const [payload, unlocked, legacyKeys] = await Promise.all([
+    getEncryptedCloudApiKeys(),
+    getUnlockedCloudApiKeys(),
+    getLegacyCloudApiKeys()
+  ]);
+
+  if (!hasNewKey && !passphrase) {
+    return getCloudApiKeyStatus();
+  }
+
+  let current = unlocked?.keys || legacyKeys;
+  if (payload && !unlocked) {
+    current = (await unlockEncryptedCloudApiKeys(payload, passphrase)).keys;
+  }
+
+  const next = { ...normalizeCloudApiKeys(current) };
+  for (const provider of ["openai", "gemini"]) {
+    if (newKeys[provider].trim()) next[provider] = newKeys[provider].trim();
+  }
+  const configured = configuredCloudApiKeys(next);
+  if (!configured.openai && !configured.gemini) {
+    return { configured, locked: false, needsMigration: false };
+  }
+
+  validatePassphrase(passphrase);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const encryptionKey = await deriveCloudEncryptionKey(
+    passphrase,
+    salt,
+    true
+  );
+  const encrypted = await encryptCloudApiKeys(next, encryptionKey, salt);
+  await Promise.all([
+    chrome.storage.local.set({
+      [ENCRYPTED_CLOUD_KEYS_STORAGE_KEY]: encrypted
+    }),
+    rememberUnlockedCloudApiKeys(next, encryptionKey),
+    chrome.storage.local.remove(LEGACY_CLOUD_KEYS_STORAGE_KEY),
+    chrome.storage.session.remove(LEGACY_CLOUD_KEYS_STORAGE_KEY)
+  ]);
+  return { configured, locked: false, needsMigration: false };
+}
+
+async function clearCloudApiKey(provider, passphraseInput = "") {
+  const passphrase =
+    typeof passphraseInput === "string" ? passphraseInput : "";
+  const [payload, existingUnlocked, legacyKeys] = await Promise.all([
+    getEncryptedCloudApiKeys(),
+    getUnlockedCloudApiKeys(),
+    getLegacyCloudApiKeys()
+  ]);
+  let unlocked = existingUnlocked;
+  if (payload && !unlocked) {
+    await unlockEncryptedCloudApiKeys(payload, passphrase);
+    unlocked = await getUnlockedCloudApiKeys();
+  }
+  const next = normalizeCloudApiKeys(unlocked?.keys || legacyKeys);
+  next[provider] = "";
+  const configured = configuredCloudApiKeys(next);
+  if (!configured.openai && !configured.gemini) {
+    await Promise.all([
+      chrome.storage.local.remove(ENCRYPTED_CLOUD_KEYS_STORAGE_KEY),
+      chrome.storage.local.remove(LEGACY_CLOUD_KEYS_STORAGE_KEY),
+      chrome.storage.session.remove(UNLOCKED_CLOUD_KEYS_STORAGE_KEY),
+      chrome.storage.session.remove(LEGACY_CLOUD_KEYS_STORAGE_KEY)
+    ]);
+    return { configured, locked: false, needsMigration: false };
+  }
+  if (!payload || !unlocked) {
+    validatePassphrase(passphrase);
+    return setCloudApiKeys(next, passphrase);
+  }
+  const encryptionKey = await importCloudEncryptionKey(unlocked.key);
+  const encrypted = await encryptCloudApiKeys(
+    next,
+    encryptionKey,
+    base64ToBytes(payload.kdf.salt)
+  );
+  await Promise.all([
+    chrome.storage.local.set({
+      [ENCRYPTED_CLOUD_KEYS_STORAGE_KEY]: encrypted
+    }),
+    chrome.storage.session.set({
+      [UNLOCKED_CLOUD_KEYS_STORAGE_KEY]: {
+        key: unlocked.key,
+        keys: next
+      }
+    })
+  ]);
+  return { configured, locked: false, needsMigration: false };
+}
+
+if (chrome.storage?.local?.setAccessLevel) {
+  void chrome.storage.local.setAccessLevel({
+    accessLevel: "TRUSTED_CONTEXTS"
+  });
 }
 
 async function getCustomPrompt() {
@@ -726,14 +986,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message?.type === "EYEWORD_GET_API_KEY_STATUS") {
-    Promise.all([getCloudApiKeys(), getCustomPrompt(), getModelOutputs()])
-      .then(([keys, customPrompt, modelOutputs]) =>
+    Promise.all([getCloudApiKeyStatus(), getCustomPrompt(), getModelOutputs()])
+      .then(([keyStatus, customPrompt, modelOutputs]) =>
         sendResponse({
           ok: true,
-          configured: {
-            openai: Boolean(keys.openai),
-            gemini: Boolean(keys.gemini)
-          },
+          ...keyStatus,
           customPrompt,
           modelOutputs
         })
@@ -746,14 +1003,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message?.type === "EYEWORD_SET_API_KEYS") {
     Promise.all([
-      setCloudApiKeys(message.keys),
+      setCloudApiKeys(message.keys, message.passphrase),
       setCustomPrompt(message.customPrompt),
       setModelOutputs(message.modelOutputs)
     ])
-      .then(([configured, customPrompt, modelOutputs]) =>
+      .then(([keyStatus, customPrompt, modelOutputs]) =>
         sendResponse({
           ok: true,
-          configured,
+          ...keyStatus,
           customPrompt,
           modelOutputs
         })
@@ -780,8 +1037,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       sendResponse({ ok: false, error: "Unknown Visualese cloud provider." });
       return false;
     }
-    clearCloudApiKey(message.provider)
-      .then((configured) => sendResponse({ ok: true, configured }))
+    clearCloudApiKey(message.provider, message.passphrase)
+      .then((keyStatus) => sendResponse({ ok: true, ...keyStatus }))
       .catch((error) =>
         sendResponse({ ok: false, error: error?.message || String(error) })
       );

@@ -38,7 +38,10 @@ do not automatically restart merely because their source file changed.
 5. Click the settings icon beside the panel's Close button. Choose exactly one
    model: Chrome Local, GPT, or Gemini. GPT shows its OpenAI API-key field,
    Gemini shows its Gemini API-key field, and Chrome Local requires no key.
-   Optionally add a custom analysis prompt, then click **Save**.
+   For a cloud model, enter the API key and a passphrase of at least eight
+   characters. Optionally add a custom analysis prompt, then click **Save**.
+   After a browser restart or Visualese update, enter only the passphrase and
+   click **Save** to unlock the encrypted key again.
 6. Click another visual to describe it, press Escape to turn Visualese off, or
    click the toolbar icon again.
 
@@ -145,15 +148,15 @@ response schema remains an API-level formatting constraint so results can be
 shown as the same descriptor pills. A selected cloud model receives the
 full-image 768-pixel JPEG.
 
-API keys are entered inside Visualese's closed Shadow DOM and written to
-`chrome.storage.local`. They remain available across pages, browser restarts,
-service-worker restarts, and Visualese updates until the user clicks **Clear** or
-removes the extension. Saved key values are read only by the extension service
-worker: the content script receives only configured/not-configured booleans.
-The values are stored in the user's Chrome profile and are not encrypted by
-Visualese.
-Keys are never written to IndexedDB, web-page local storage, the page DOM
-outside the closed Shadow DOM, or logs.
+API keys are entered inside Visualese's closed Shadow DOM. A passphrase-derived
+key encrypts them with AES-GCM before the ciphertext is written to
+`chrome.storage.local`; the passphrase is never stored. After unlock, plaintext
+keys remain only in Chrome's in-memory `chrome.storage.session` area so the
+service worker can use them without repeatedly asking during the same browser
+session. Browser restart, extension reload, or extension update locks the keys
+again. Enter the passphrase once to unlock them; the API keys do not need to be
+re-entered. Keys are never written to IndexedDB, web-page local storage, the
+page DOM outside the closed Shadow DOM, or logs.
 
 The settings menu has a single-choice model selector for Chrome Local, GPT,
 and Gemini. Only the selected model appears in the result panel or receives an

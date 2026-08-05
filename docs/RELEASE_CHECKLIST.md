@@ -9,6 +9,7 @@
 - [x] No remote scripts or dynamic code execution
 - [x] No embedded API keys or signing material
 - [x] Provider-specific disclosure appears before cloud settings are saved
+- [x] Cloud API keys are encrypted at rest and the passphrase is not stored
 - [x] Privacy policy and Limited Use statement included
 - [x] Open-source license and third-party font notices included
 - [x] Dependency-free release checker and ZIP builder

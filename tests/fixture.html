@@ -167,6 +167,7 @@
           gifFramePrepareCalls: 0,
           keyStatusCalls: 0,
           keySaveCalls: 0,
+          savedPassphrases: [],
           modelOutputSaveCalls: 0,
           keyClearCalls: 0,
           createCalls: 0,
@@ -286,6 +287,7 @@
                 return {
                   ok: true,
                   configured: { ...configuredKeys },
+                  locked: false,
                   customPrompt: configuredCustomPrompt,
                   modelOutputs: { ...configuredModelOutputs }
                 };
@@ -293,6 +295,7 @@
 
               if (message?.type === "EYEWORD_SET_API_KEYS") {
                 testState.keySaveCalls += 1;
+                testState.savedPassphrases.push(message.passphrase || "");
                 for (const provider of ["openai", "gemini"]) {
                   if (message.keys?.[provider]?.trim()) {
                     configuredKeys[provider] = true;
@@ -311,6 +314,7 @@
                 return {
                   ok: true,
                   configured: { ...configuredKeys },
+                  locked: false,
                   customPrompt: configuredCustomPrompt,
                   modelOutputs: { ...configuredModelOutputs }
                 };
@@ -333,7 +337,11 @@
               if (message?.type === "EYEWORD_CLEAR_API_KEY") {
                 testState.keyClearCalls += 1;
                 configuredKeys[message.provider] = false;
-                return { ok: true, configured: { ...configuredKeys } };
+                return {
+                  ok: true,
+                  configured: { ...configuredKeys },
+                  locked: false
+                };
               }
 
               if (message?.type === "EYEWORD_ANALYZE_CLOUD") {

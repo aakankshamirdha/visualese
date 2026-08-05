@@ -36,12 +36,16 @@ humans to read selected visuals or prompts.
 
 - Selected visuals and generated descriptors exist only in memory for the
   current page session. Visualese does not save them.
-- The custom prompt, selected model, and API keys are stored in
-  `chrome.storage.local` in the current Chrome profile so they survive browser
-  and extension updates.
-- Visualese does not add application-level encryption to that local Chrome
-  storage. Access is limited by Chrome's extension isolation and the security
-  of the user's Chrome profile and device.
+- The custom prompt and selected model are stored in `chrome.storage.local` in
+  the current Chrome profile.
+- API keys are encrypted before they are stored in `chrome.storage.local`.
+  Visualese derives an encryption key from the user's passphrase with PBKDF2
+  and encrypts the API keys with AES-GCM. The passphrase is not stored.
+- After the user enters the passphrase, decrypted keys remain only in
+  Chrome's in-memory `chrome.storage.session` area. They are cleared when the
+  browser restarts or Visualese is disabled, reloaded, or updated. The user
+  then unlocks the saved keys by entering the passphrase again; the API keys
+  do not need to be re-entered.
 - Users can clear a cloud key from Settings. Removing the extension deletes its
   Chrome-managed local storage.
 - OpenAI and Google process cloud requests under their own terms and data
