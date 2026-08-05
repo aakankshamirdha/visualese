@@ -65,6 +65,7 @@ visual selected by the user.
 ## Changes and contact
 
 Material privacy changes will be disclosed in the extension and this policy
-before the changed handling begins. Questions and requests should be filed in
-the public repository's issue tracker. Do not include API keys or private image
-content in a public issue.
+before the changed handling begins. Questions and requests can be emailed to
+[aakankshamirdha@gmail.com](mailto:aakankshamirdha@gmail.com) or filed in the
+[public issue tracker](https://github.com/aakankshamirdha/visualese/issues).
+Do not include API keys or private image content in a public issue.

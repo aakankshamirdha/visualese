@@ -1,5 +1,9 @@
 # Visualese — The language of visuals
 
+Visualese is an open-source Chrome extension by Aakanksha Mirdha. Report bugs
+and request features in the
+[public issue tracker](https://github.com/aakankshamirdha/visualese/issues).
+
 Visualese is a focused Manifest V3 Chrome extension that highlights webpage
 images, animated GIFs, and paused video frames, then generates precise
 visual-style vocabulary with the user's choice of Chrome's on-device Prompt

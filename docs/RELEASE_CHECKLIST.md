@@ -21,22 +21,22 @@
 
 ## GitHub
 
-- [ ] Choose the public owner and repository name
+- [x] Choose the public owner and repository name: `aakankshamirdha/visualese`
 - [ ] Create the public repository
-- [ ] Replace `OWNER` placeholders in Store docs
+- [x] Replace owner placeholders in Store docs
 - [ ] Enable Issues and private vulnerability reporting
 - [ ] Push `main` and confirm CI passes
 - [ ] Add repository description, topics, and social preview
 - [ ] Enable GitHub Pages from the `main` branch `/docs` folder
-- [ ] Confirm `https://OWNER.github.io/visualese/privacy.html` is public
+- [ ] Confirm `https://aakankshamirdha.github.io/visualese/privacy.html` is public
 - [ ] Create and push tag `v1.0.0`
 - [ ] Attach `dist/visualese-1.0.0.zip` to the GitHub release
 
 ## Chrome Web Store account
 
 - [ ] Register the publisher and pay the one-time registration fee
-- [ ] Verify the publisher contact email
-- [ ] Set the publisher name
+- [ ] Verify the publisher contact email: `aakankshamirdha@gmail.com`
+- [x] Set the publisher name: `Aakanksha Mirdha`
 - [ ] Declare Trader or Non-Trader status and complete verification if required
 - [ ] Decide whether the publisher is an individual or a group publisher
 - [ ] Enable two-step verification on the Google account

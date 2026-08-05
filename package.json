@@ -3,6 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "homepage": "https://github.com/aakankshamirdha/visualese",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aakankshamirdha/visualese.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aakankshamirdha/visualese/issues"
+  },
   "scripts": {
     "test": "node tests/run-tests.mjs",
     "release:check": "node scripts/release-check.mjs",

@@ -58,13 +58,14 @@ async function pngDimensions(relativePath) {
 }
 
 export async function runReleaseChecks() {
-  const [manifest, packageJson, background, content, privacy] =
+  const [manifest, packageJson, background, content, privacy, storeListing] =
     await Promise.all([
       readJson("manifest.json"),
       readJson("package.json"),
       readFile(join(root, "background.js"), "utf8"),
       readFile(join(root, "content.js"), "utf8"),
-      readFile(join(root, "PRIVACY.md"), "utf8")
+      readFile(join(root, "PRIVACY.md"), "utf8"),
+      readFile(join(root, "docs/CHROME_WEB_STORE_LISTING.md"), "utf8")
     ]);
 
   if (manifest.manifest_version !== 3) fail("manifest must use version 3");
@@ -143,6 +144,19 @@ export async function runReleaseChecks() {
   ]) {
     if (!privacy.includes(requiredDisclosure)) {
       fail(`PRIVACY.md is missing ${requiredDisclosure}`);
+    }
+  }
+
+  if (/\bOWNER\b/.test(`${privacy}\n${storeListing}`)) {
+    fail("release documents still contain an OWNER placeholder");
+  }
+  for (const requiredIdentity of [
+    "aakankshamirdha/visualese",
+    "aakankshamirdha@gmail.com",
+    "Aakanksha Mirdha"
+  ]) {
+    if (!storeListing.includes(requiredIdentity)) {
+      fail(`Store listing is missing ${requiredIdentity}`);
     }
   }
 

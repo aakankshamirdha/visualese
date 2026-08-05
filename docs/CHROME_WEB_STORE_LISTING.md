@@ -2,6 +2,9 @@
 
 ## Product details
 
+**Publisher**
+Aakanksha Mirdha
+
 **Name**
 Visualese — Session Visual Describer
 
@@ -51,11 +54,12 @@ image.
 Visualese analyzes a visual explicitly selected by the user and returns precise
 visual-design vocabulary and color descriptors for that visual.
 
-## URLs to complete after the GitHub repository is published
+## Public URLs
 
-- Homepage: `https://github.com/OWNER/visualese`
-- Support: `https://github.com/OWNER/visualese/issues`
-- Privacy policy: `https://OWNER.github.io/visualese/privacy.html`
+- Homepage: `https://github.com/aakankshamirdha/visualese`
+- Support: `https://github.com/aakankshamirdha/visualese/issues`
+- Privacy policy: `https://aakankshamirdha.github.io/visualese/privacy.html`
+- Support email: `aakankshamirdha@gmail.com`
 
 Use a stable public URL that does not require a GitHub login for the privacy
 policy.
