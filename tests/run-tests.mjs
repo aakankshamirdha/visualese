@@ -375,7 +375,12 @@ async function startBrowser(origin) {
         chrome.once("exit", resolveExit);
         setTimeout(resolveExit, 2_000);
       });
-      await rm(profileDir, { recursive: true, force: true });
+      await rm(profileDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100
+      });
     }
   };
 }
@@ -523,6 +528,8 @@ async function shadowState(client) {
               root.querySelector(".close").getBoundingClientRect().right
             : 0,
         panelClientWidth: root?.querySelector(".panel")?.clientWidth || 0,
+        panelRectWidth:
+          root?.querySelector(".panel")?.getBoundingClientRect().width || 0,
         panelScrollWidth: root?.querySelector(".panel")?.scrollWidth || 0,
         panelOverflowX:
           root?.querySelector(".panel")
@@ -2819,8 +2826,8 @@ try {
     assert.equal(state.providerChipTextTransform, "uppercase");
     assert.equal(state.modelDividerCount, 0);
     assert.deepEqual(state.modelDividerHeights, []);
-    assert.ok(state.panelClientWidth >= 396);
-    assert.ok(state.panelClientWidth <= 400);
+    assert.ok(state.panelRectWidth >= 396);
+    assert.ok(state.panelRectWidth <= 400);
     assert.ok(state.panelScrollWidth <= state.panelClientWidth);
     assert.equal(state.panelOverflowX, "hidden");
     assert.equal(state.settingsExpanded, "false");
