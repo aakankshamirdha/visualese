@@ -23,15 +23,16 @@
 ## GitHub
 
 - [x] Choose the public owner and repository name: `aakankshamirdha/visualese`
-- [ ] Create the public repository
+- [x] Create the public repository
 - [x] Replace owner placeholders in Store docs
-- [ ] Enable Issues and private vulnerability reporting
-- [ ] Push `main` and confirm CI passes
-- [ ] Add repository description, topics, and social preview
-- [ ] Enable GitHub Pages from the `main` branch `/docs` folder
-- [ ] Confirm `https://aakankshamirdha.github.io/visualese/privacy.html` is public
-- [ ] Create and push tag `v1.0.0`
-- [ ] Attach `dist/visualese-1.0.0.zip` to the GitHub release
+- [x] Enable Issues and private vulnerability reporting
+- [x] Push `main` and confirm CI passes
+- [x] Add repository description and topics
+- [ ] Add a social preview
+- [x] Enable GitHub Pages from the `main` branch `/docs` folder
+- [x] Confirm `https://aakankshamirdha.github.io/visualese/privacy.html` is public
+- [x] Create and push tag `v1.0.0`
+- [x] Attach `dist/visualese-1.0.0.zip` to the GitHub release
 
 ## Chrome Web Store account
 
