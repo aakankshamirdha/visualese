@@ -7,7 +7,7 @@ const RESTRICTED_PROTOCOLS = [
   "view-source:"
 ];
 const CLOUD_REQUEST_TIMEOUT_MS = 45_000;
-const BUILD_VERSION = "1.0.0";
+const BUILD_VERSION = "1.0.1";
 const MAX_ANALYSIS_EDGE = 768;
 const MAX_SOURCE_IMAGE_BYTES = 25 * 1024 * 1024;
 const CLOUD_KEYS_STORAGE_KEY = "visualeseCloudApiKeys";

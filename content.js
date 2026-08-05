@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BUILD_VERSION = "1.0.0";
+  const BUILD_VERSION = "1.0.1";
   const DESCRIPTOR_PROFILE = "professional-visual-analysis-v2";
   const PANEL_MAX_WIDTH = 400;
   const PREVIEW_MAX_HEIGHT = 140;

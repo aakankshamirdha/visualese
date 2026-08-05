@@ -2,6 +2,17 @@
 
 All notable changes to Visualese are documented here.
 
+## 1.0.1 — 2026-08-05
+
+- Remove the Chrome-local model and passphrase flow in favor of a simpler,
+  single-provider GPT or Gemini setup.
+- Add inline first-use model and API-key setup, with provider-specific key
+  guidance and a clear-key trash action in Settings.
+- Refine model selection, descriptor loading, popup positioning, and activation
+  tooltip presentation.
+- Expand browser regression coverage for onboarding, model selection, key
+  management, and responsive UI behavior.
+
 ## 1.0.0 — 2026-08-04
 
 - First open-source and Chrome Web Store release candidate.

@@ -1129,7 +1129,7 @@ await test("manifest limits permanent network access and declares source-image a
   );
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.name, "Visualese — Visual Describer");
-  assert.equal(manifest.version, "1.0.0");
+  assert.equal(manifest.version, "1.0.1");
   assert.equal(manifest.action.default_title, "Toggle Visualese");
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "storage"]);
   assert.deepEqual(manifest.host_permissions, [
@@ -1394,7 +1394,7 @@ await test("background: API keys persist in extension-only local storage", async
   });
   assert.deepEqual(runtimeInfo, {
     ok: true,
-    version: "1.0.0",
+    version: "1.0.1",
     storageLocalAvailable: true
   });
 
@@ -2263,7 +2263,7 @@ try {
     assert.equal(state.test.staleDeactivated, 1);
     assert.equal(state.rootCount, 1);
     assert.equal(state.pageStyleCount, 1);
-    assert.equal(state.hostVersion, "1.0.0");
+    assert.equal(state.hostVersion, "1.0.1");
     assert.match(state.panelText, /Visualese/i);
     assert.match(state.panelText, /The language of visuals/i);
     assert.equal(state.subtitleFontSize, "11px");
@@ -2441,7 +2441,7 @@ try {
     assert.match(state.debugText, /model\.clone-complete/);
     assert.match(state.debugText, /model\.prompt-start/);
     assert.match(state.debugText, /analysis\.rendered/);
-    assert.equal(state.diagnostics.version, "1.0.0");
+    assert.equal(state.diagnostics.version, "1.0.1");
     assert.equal(
       state.diagnostics.descriptorProfile,
       "professional-visual-analysis-v2"

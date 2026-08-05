@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Visualese — Visual Describer",
   "short_name": "Visualese",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Select images, GIFs, and paused video frames to learn precise visual-design vocabulary.",
   "permissions": [
     "activeTab",
