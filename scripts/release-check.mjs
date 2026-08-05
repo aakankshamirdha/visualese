@@ -33,8 +33,7 @@ const expectedIcons = new Map([
 const expectedStoreAssets = new Map([
   ["store-assets/icon-128.png", [128, 128]],
   ["store-assets/promo-small-440x280.png", [440, 280]],
-  ["store-assets/screenshot-01-1280x800.png", [1280, 800]],
-  ["store-assets/screenshot-02-settings-1280x800.png", [1280, 800]]
+  ["store-assets/screenshot-01-1280x800.png", [1280, 800]]
 ]);
 
 function fail(message) {

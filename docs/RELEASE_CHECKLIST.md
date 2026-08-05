@@ -1,66 +1,151 @@
-# Visualese 1.0.1 release checklist
+# Visualese 1.0.1 Chrome Web Store shipping checklist
 
-## Code and package
+Last audited: August 5, 2026
 
-- [x] Manifest V3
-- [x] Narrow single purpose
-- [x] Version synchronized across manifest, source, tests, and package metadata
-- [x] 16, 32, 48, and 128 pixel PNG icons
-- [x] No remote scripts or dynamic code execution
-- [x] No embedded API keys or signing material
-- [x] Provider-specific disclosure appears before cloud settings are saved
-- [x] Cloud API keys use passphrase-derived AES-GCM encryption in extension-only Chrome storage
-- [x] Privacy policy and Limited Use statement included
-- [x] Open-source license and third-party font notices included
-- [x] Dependency-free release checker and ZIP builder
-- [x] GitHub CI and contribution templates
-- [x] `npm test` — 44/44 passed
-- [x] `npm run release:check`
-- [x] `npm run release:zip`
-- [x] Inspect ZIP: `manifest.json` is at its root and no tests/private files are included
-- [x] Final unpacked-extension smoke test on Chrome Stable
+This is the source of truth for the first Chrome Web Store submission.
 
-## GitHub
+- `[x]` means verified complete.
+- `[ ]` means still pending.
+- **Codex** items can be verified from the repository or release package.
+- **Publisher** items must be completed or confirmed in the Chrome Web Store
+  Developer Dashboard by Aakanksha Mirdha.
 
-- [x] Choose the public owner and repository name: `aakankshamirdha/visualese`
-- [x] Create the public repository
-- [x] Replace owner placeholders in Store docs
-- [x] Enable Issues and private vulnerability reporting
-- [x] Push `main` and confirm CI passes
-- [x] Add repository description and topics
-- [ ] Add a social preview
-- [x] Enable GitHub Pages from the `main` branch `/docs` folder
-- [x] Confirm `https://aakankshamirdha.github.io/visualese/privacy.html` is public
-- [ ] Create and push tag `v1.0.1`
-- [ ] Attach `dist/visualese-1.0.1.zip` to the GitHub release
+## 1. Final product and package — Codex
 
-## Chrome Web Store account
+- [x] Manifest V3 package with a narrow, clearly stated single purpose.
+- [x] Extension name is `Visualese — Visual Describer`.
+- [x] Version `1.0.1` is synchronized across manifest and package metadata.
+- [x] Only `activeTab`, `scripting`, and `storage` are requested as extension
+  permissions.
+- [x] OpenAI and Gemini host access is limited to their API origins.
+- [x] General website host access is optional and requested only when needed to
+  fetch the selected full-size image.
+- [x] No remote JavaScript, dynamic code execution, embedded secrets, analytics,
+  advertising, accounts, or developer-owned backend.
+- [x] API keys use passphrase-derived PBKDF2-SHA-256 and AES-256-GCM encryption
+  before persistent storage.
+- [x] Provider disclosure appears before the selected visual and prompt are sent
+  to OpenAI or Google.
+- [x] Privacy policy, Limited Use statement, license, security policy, support
+  information, and third-party font notices are included.
+- [x] Release ZIP builder includes only approved runtime files and places
+  `manifest.json` at the ZIP root.
+- [x] Automated browser regression suite passes: 44/44 tests.
+- [x] Release audit passes for the packaged runtime.
+- [x] Exact unpacked-extension behavior has been smoke-tested in Chrome.
+- [x] Rebuilt `dist/visualese-1.0.1.zip` after the final checklist and asset
+  audit. SHA-256:
+  `86ab15821084772df9851fcb0e8a709575a27aaba982b2b855052a2aee5d94ea`.
 
-- [ ] Register the publisher and pay the one-time registration fee
-- [ ] Verify the publisher contact email: `aakankshamirdha@gmail.com`
-- [x] Set the publisher name: `Aakanksha Mirdha`
-- [ ] Declare Trader or Non-Trader status and complete verification if required
-- [ ] Decide whether the publisher is an individual or a group publisher
-- [ ] Enable two-step verification on the Google account
+## 2. Final Store assets — Codex + Publisher
 
-## Store listing
+- [x] Final extension/store icon exists at `store-assets/icon-128.png` and is
+  128×128 PNG.
+- [x] The Store icon exactly matches the 128×128 icon packaged in the extension.
+- [x] Final small promo image exists at
+  `store-assets/promo-small-440x280.png` and is 440×280 PNG.
+- [x] Final screenshot exists at
+  `store-assets/screenshot-01-1280x800.png` and is 1280×800 PNG.
+- [x] One screenshot satisfies Chrome's minimum; the former second settings
+  screenshot is intentionally excluded.
+- [x] Final icon, promo image, and screenshot were visually inspected at their
+  original dimensions on August 5, 2026.
+- [ ] **Publisher:** Confirm that every image and artwork visible in the Store
+  assets may legally be used in the public listing.
+- [x] Commit and push the final Store asset changes and this checklist to GitHub.
 
-- [ ] Upload `dist/visualese-1.0.1.zip`
-- [ ] Paste listing copy from `CHROME_WEB_STORE_LISTING.md`
-- [x] Prepare the 128×128 icon, 440×280 promo image, and two 1280×800 screenshots
-- [ ] Upload the prepared Store assets
-- [ ] Add homepage, support, and privacy-policy URLs
-- [ ] Complete the Privacy tab from `CHROME_WEB_STORE_PRIVACY.md`
-- [ ] Add reviewer instructions from `CHROME_WEB_STORE_TEST_INSTRUCTIONS.md`
-- [ ] Choose free distribution and desired countries
-- [ ] Consider Trusted Testers first
-- [ ] Review every disclosure against actual behavior
-- [ ] Submit for review with deferred publishing enabled
+## 3. Public repository and support — Codex + Publisher
 
-## After approval
+- [x] Public repository: `https://github.com/aakankshamirdha/visualese`.
+- [x] Public support tracker:
+  `https://github.com/aakankshamirdha/visualese/issues`.
+- [x] Public privacy policy:
+  `https://aakankshamirdha.github.io/visualese/privacy.html`.
+- [x] Publisher name: `Aakanksha Mirdha`.
+- [x] Public support email prepared: `aakankshamirdha@gmail.com`.
+- [x] Git tag `v1.0.1` exists locally and on GitHub.
+- [ ] Create the GitHub `v1.0.1` release and attach the final
+  `dist/visualese-1.0.1.zip` file. This is good release hygiene but is not a
+  Chrome Web Store submission blocker.
+- [ ] Optional: add a GitHub social preview image.
 
-- [ ] Install the Store build in a clean Chrome profile
-- [ ] Test both GPT and Gemini choices
-- [ ] Publish the approved item
-- [ ] Add the Store URL to the GitHub README
-- [ ] Monitor the verified support email and Store reviews
+## 4. Chrome Web Store publisher account — Publisher
+
+- [ ] Register the Chrome Web Store developer account and pay the one-time fee.
+- [ ] Verify the publisher contact email: `aakankshamirdha@gmail.com`.
+- [ ] Enable 2-Step Verification on the publishing Google account.
+- [ ] Declare Trader or Non-Trader status accurately and complete any required
+  identity verification.
+- [ ] Confirm that the item will be owned by the intended individual publisher
+  or group publisher.
+- [ ] Confirm the displayed publisher name is `Aakanksha Mirdha`.
+
+## 5. Create the Store item — Publisher
+
+- [ ] In the Developer Dashboard, choose **Add new item**.
+- [ ] Upload the final `dist/visualese-1.0.1.zip` package.
+- [ ] Confirm the dashboard accepts the manifest, version, permissions, and
+  package without warnings.
+
+## 6. Complete the Store Listing tab — Publisher
+
+- [ ] Paste the prepared name, summary, and detailed description from
+  `docs/CHROME_WEB_STORE_LISTING.md`.
+- [ ] Select category **Productivity** and language **English**.
+- [ ] Upload the final `store-assets/icon-128.png`.
+- [ ] Upload the final `store-assets/promo-small-440x280.png`.
+- [ ] Upload the final `store-assets/screenshot-01-1280x800.png`.
+- [ ] Add homepage URL: `https://github.com/aakankshamirdha/visualese`.
+- [ ] Add support URL: `https://github.com/aakankshamirdha/visualese/issues`.
+- [ ] Review the rendered listing for truncation, outdated claims, accidental
+  credentials, and image-quality issues.
+
+## 7. Complete the Privacy tab — Publisher
+
+- [ ] Paste the single-purpose statement from
+  `docs/CHROME_WEB_STORE_PRIVACY.md`.
+- [ ] Add the prepared justifications for `activeTab`, `scripting`, `storage`,
+  OpenAI/Gemini host access, and optional image-origin access.
+- [ ] Declare handling of website content, user-generated content, and
+  authentication information.
+- [ ] Do not declare browsing history, financial information, health
+  information, personal communications, location, contacts, or form data.
+- [ ] Add privacy-policy URL:
+  `https://aakankshamirdha.github.io/visualese/privacy.html`.
+- [ ] Complete the Limited Use certification only after verifying that every
+  dashboard answer matches the extension, listing, and privacy policy.
+
+## 8. Reviewer access and test instructions — Publisher
+
+- [ ] Paste the workflow from `docs/CHROME_WEB_STORE_TEST_INSTRUCTIONS.md` into
+  the Test instructions tab.
+- [ ] Decide whether to provide a dedicated, tightly budget-limited reviewer API
+  key in the private Test instructions area. Never put this key in the ZIP,
+  repository, listing, screenshot, or public issue tracker.
+- [ ] Explain that the reviewer creates a passphrase, that the passphrase is not
+  stored, and that the saved key locks again after Chrome or Visualese restarts.
+- [ ] Explain how to test an image, GIF, and paused video frame.
+
+## 9. Distribution and submission — Publisher
+
+- [ ] Select free distribution.
+- [ ] Choose the desired countries/regions.
+- [ ] Choose Public, Unlisted, or Trusted Testers visibility for the first
+  release.
+- [ ] If using a separate test listing, label it clearly as a development or
+  beta build to avoid repetitive-content issues.
+- [ ] Complete a final dashboard review across Package, Store Listing, Privacy,
+  Distribution, and Test instructions.
+- [ ] Submit the item for review.
+- [ ] Use deferred publishing if you want approval before the public launch.
+
+## 10. After approval — Publisher + Codex
+
+- [ ] Install the approved Store build in a clean Chrome profile.
+- [ ] Test first-time GPT setup, passphrase creation, restart/unlock, image
+  selection, and descriptor rendering.
+- [ ] Test Gemini using a separate valid key.
+- [ ] Test the public privacy, homepage, and support links from the Store page.
+- [ ] Publish the approved item if deferred publishing was used.
+- [ ] Add the Chrome Web Store URL to the GitHub README and repository metadata.
+- [ ] Monitor the support email, Store reviews, API changes, and policy notices.
