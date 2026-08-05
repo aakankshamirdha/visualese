@@ -10,13 +10,15 @@ Visualese does not require an account.
    visual.
 5. GPT is selected by default. Open Settings to verify that exactly one model
    can be selected. GPT and Gemini show only the corresponding API-key field
-   and a provider-specific data disclosure.
+   and a provider-specific data disclosure. Enter a reviewer-owned API key and
+   create a passphrase of at least eight characters. After reloading Visualese,
+   enter that passphrase to unlock the encrypted key.
 6. Pause an HTML video and click its viewport to test paused-frame analysis.
 
 Testing requires a reviewer-owned OpenAI or Gemini API key; the developer does
 not provide shared credentials.
-The saved key remains available after browser and extension updates until it
-is cleared in Settings.
+The encrypted saved key remains available after browser and extension updates
+until it is cleared in Settings. The passphrase itself is never stored.
 
 Visualese stores no selected visuals or results. Refreshing the page clears the
 current result.

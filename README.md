@@ -10,8 +10,8 @@ visual-style vocabulary with the user's choice of GPT-5.6 Sol or Gemini 3.6
 Flash.
 
 It has no build step, dependencies, Visualese server, or persistent image
-library. Only user settings—API keys, the custom prompt, and selected model—are
-stored in the current Chrome profile.
+library. Only user settings—the encrypted API keys, custom prompt, and selected
+model—are stored in the current Chrome profile.
 
 ## Install locally
 
@@ -37,9 +37,10 @@ do not automatically restart merely because their source file changed.
    returns 8–10 technical descriptor phrases.
 5. Click the settings icon beside the panel's Close button. Choose exactly one
    model: GPT or Gemini. GPT shows its OpenAI API-key field and Gemini shows its
-   Gemini API-key field. Enter the API key, optionally add a custom analysis
-   prompt, then click **Save**. The key remains available after browser and
-   Visualese updates until you clear it.
+   Gemini API-key field. Enter the API key, create a passphrase of at least
+   eight characters, optionally add a custom analysis prompt, then click
+   **Save**. After restarting Chrome or updating Visualese, enter the
+   passphrase once to unlock the encrypted key for that browser session.
 6. Click another visual to describe it, press Escape to turn Visualese off, or
    click the toolbar icon again.
 
@@ -135,11 +136,13 @@ response schema remains an API-level formatting constraint so results can be
 shown as the same descriptor pills. A selected cloud model receives the
 full-image 768-pixel JPEG.
 
-API keys are entered inside Visualese's closed Shadow DOM and stored in
-extension-only `chrome.storage.local` so they survive browser and Visualese
-updates. Websites cannot access that storage. Keys are never written to
-IndexedDB, web-page local storage, the page DOM outside the closed Shadow DOM,
-or logs.
+API keys are entered inside Visualese's closed Shadow DOM, encrypted with
+AES-256-GCM using a key derived from the user's passphrase with PBKDF2-SHA-256,
+and stored in extension-only `chrome.storage.local`. The passphrase is never
+stored. After unlocking, decrypted keys remain only in trusted-context
+`chrome.storage.session` memory until Chrome or Visualese restarts. Websites
+cannot access either storage area. Keys are never written to IndexedDB,
+web-page local storage, the page DOM outside the closed Shadow DOM, or logs.
 
 The settings menu has a single-choice model selector for GPT and Gemini. Only
 the selected model appears in the result panel or receives an
@@ -191,8 +194,8 @@ activate Visualese again.
 - Keyboard, text-input, focus, pointer, and clipboard events originating in
   Visualese's panel are stopped before they can trigger shortcuts or interactions
   on the underlying webpage.
-- Cloud API keys persist in the current Chrome profile; results remain
-  page-session-only.
+- Encrypted cloud API keys persist in the current Chrome profile and unlock
+  once per browser session; results remain page-session-only.
 - Exactly one of GPT or Gemini can be selected in settings; the
   choice persists in the current Chrome profile.
 - The optional custom prompt persists with the keys and applies to the selected

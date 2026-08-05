@@ -1,4 +1,4 @@
-# Visualese 1.0.0 release checklist
+# Visualese 1.0.1 release checklist
 
 ## Code and package
 
@@ -9,12 +9,12 @@
 - [x] No remote scripts or dynamic code execution
 - [x] No embedded API keys or signing material
 - [x] Provider-specific disclosure appears before cloud settings are saved
-- [x] Cloud API keys use extension-only Chrome storage
+- [x] Cloud API keys use passphrase-derived AES-GCM encryption in extension-only Chrome storage
 - [x] Privacy policy and Limited Use statement included
 - [x] Open-source license and third-party font notices included
 - [x] Dependency-free release checker and ZIP builder
 - [x] GitHub CI and contribution templates
-- [x] `npm test` — 42/42 passed
+- [x] `npm test` — 44/44 passed
 - [x] `npm run release:check`
 - [x] `npm run release:zip`
 - [x] Inspect ZIP: `manifest.json` is at its root and no tests/private files are included
@@ -31,8 +31,8 @@
 - [ ] Add a social preview
 - [x] Enable GitHub Pages from the `main` branch `/docs` folder
 - [x] Confirm `https://aakankshamirdha.github.io/visualese/privacy.html` is public
-- [x] Create and push tag `v1.0.0`
-- [x] Attach `dist/visualese-1.0.0.zip` to the GitHub release
+- [ ] Create and push tag `v1.0.1`
+- [ ] Attach `dist/visualese-1.0.1.zip` to the GitHub release
 
 ## Chrome Web Store account
 
@@ -45,7 +45,7 @@
 
 ## Store listing
 
-- [ ] Upload `dist/visualese-1.0.0.zip`
+- [ ] Upload `dist/visualese-1.0.1.zip`
 - [ ] Paste listing copy from `CHROME_WEB_STORE_LISTING.md`
 - [x] Prepare the 128×128 icon, 440×280 promo image, and two 1280×800 screenshots
 - [ ] Upload the prepared Store assets

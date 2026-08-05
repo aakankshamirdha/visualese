@@ -19,9 +19,10 @@ Injects the selector and floating results interface into the active tab after
 the user activates Visualese.
 
 **storage**
-Stores the selected model, optional custom prompt, and cloud API keys in
-extension-only storage in the current Chrome profile. Selected visuals and
-results are not stored.
+Stores the selected model, optional custom prompt, and encrypted cloud API keys
+in extension-only storage in the current Chrome profile. Decrypted keys remain
+only in in-memory session storage while Visualese is unlocked. Selected visuals,
+passphrases, and results are not stored.
 
 **Host access: api.openai.com**
 Required only when the user selects GPT. Sends the selected visual and prompt
@@ -57,8 +58,11 @@ information, personal communications, location, contacts, or form data.
   to the chosen processor—OpenAI or Google—only to provide the analysis.
 - No human review is provided by Visualese.
 - Selected visuals and results are ephemeral and page-session-only.
-- API keys are stored in extension-only Chrome storage and remain there until
-  the user clears them or removes Visualese.
+- API keys are encrypted with AES-GCM using a 256-bit key derived from the
+  user's passphrase with PBKDF2-SHA-256. The passphrase is not stored.
+- Decrypted keys remain only in trusted-context `chrome.storage.session` memory
+  while Visualese is unlocked. Users unlock again after Chrome or Visualese
+  restarts, and can forget the saved encrypted key without the passphrase.
 - Model choice and custom prompt are stored locally in the Chrome profile.
 
 Certify compliance with the Chrome Web Store User Data Policy Limited Use

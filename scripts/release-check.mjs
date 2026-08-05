@@ -135,16 +135,27 @@ export async function runReleaseChecks() {
     fail("runtime source contains a local development endpoint");
   }
   for (const requiredStorageControl of [
-    "CLOUD_KEYS_STORAGE_KEY",
+    "ENCRYPTED_CLOUD_KEYS_STORAGE_KEY",
+    "UNLOCKED_CLOUD_KEYS_STORAGE_KEY",
     "chrome.storage.local",
+    "chrome.storage.session",
+    'name: "PBKDF2"',
+    'name: "AES-GCM"',
+    "KEY_DERIVATION_ITERATIONS = 250_000",
     'accessLevel: "TRUSTED_CONTEXTS"',
   ]) {
     if (!background.includes(requiredStorageControl)) {
       fail(`background.js is missing ${requiredStorageControl}`);
     }
   }
-  if (/data-eyeword-passphrase|Passphrase/.test(content)) {
-    fail("content.js still contains passphrase UI");
+  for (const requiredPassphraseControl of [
+    "data-eyeword-passphrase",
+    "data-eyeword-unlock-keys",
+    "data-eyeword-forget-keys"
+  ]) {
+    if (!content.includes(requiredPassphraseControl)) {
+      fail(`content.js is missing ${requiredPassphraseControl}`);
+    }
   }
   if (
     /storage\.local\.set\s*\(\s*\{\s*\[LEGACY_CLOUD_KEYS_STORAGE_KEY\]/.test(
@@ -160,7 +171,11 @@ export async function runReleaseChecks() {
     "OpenAI",
     "Google",
     "Limited Use",
-    "chrome.storage.local"
+    "chrome.storage.local",
+    "chrome.storage.session",
+    "PBKDF2-SHA-256",
+    "AES-GCM",
+    "passphrase"
   ]) {
     if (!privacy.includes(requiredDisclosure)) {
       fail(`PRIVACY.md is missing ${requiredDisclosure}`);

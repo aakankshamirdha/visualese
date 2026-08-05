@@ -40,8 +40,8 @@ Privacy is intentionally simple:
 - Visuals and generated descriptors are not saved.
 - When GPT or Gemini is selected, only the visual you click and your prompt are
   sent directly to that provider for the requested analysis.
-- Cloud API keys remain in extension-only storage in the current Chrome profile
-  until you clear them or remove the extension.
+- Cloud API keys are encrypted with a user-created passphrase before they are
+  stored in the current Chrome profile. The passphrase is never stored.
 
 Visualese requests access only after you activate it. Some full-size images
 may require permission to read the specific website hosting the original

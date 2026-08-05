@@ -1,6 +1,6 @@
 # Visualese Privacy Policy
 
-Effective: August 4, 2026
+Effective: August 5, 2026
 
 Visualese describes a visual that you explicitly select in the browser. It has
 no Visualese account, advertising system, analytics service, or developer-owned
@@ -35,9 +35,15 @@ humans to read selected visuals or prompts.
   current page session. Visualese does not save them.
 - The custom prompt and selected model are stored in `chrome.storage.local` in
   the current Chrome profile.
-- API keys are stored in Visualese's extension-only `chrome.storage.local`
-  area so they survive browser and extension updates. Websites cannot access
-  this storage.
+- API keys are encrypted before they are stored in Visualese's extension-only
+  `chrome.storage.local` area. Visualese derives a 256-bit key from the user's
+  passphrase with PBKDF2-SHA-256 and encrypts the API keys with AES-GCM. The
+  passphrase is not stored.
+- After the user enters the passphrase, decrypted keys remain only in
+  Chrome's in-memory `chrome.storage.session` area. They are cleared when the
+  browser restarts or Visualese is disabled, reloaded, or updated. The user
+  then unlocks the saved keys with the passphrase; the API keys do not need to
+  be re-entered. Websites cannot access either storage area.
 - Users can clear a cloud key from Settings. Removing the extension deletes its
   Chrome-managed local storage.
 - OpenAI and Google process cloud requests under their own terms and data

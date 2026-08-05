@@ -16,7 +16,7 @@
     <main>
       <p><a href="index.html">← Visualese</a></p>
       <h1>Privacy Policy</h1>
-      <p><strong>Effective August 4, 2026.</strong></p>
+      <p><strong>Effective August 5, 2026.</strong></p>
       <p>Visualese describes a visual that you explicitly select in the
       browser. It has no Visualese account, advertising system, analytics
       service, or developer-owned backend.</p>
@@ -48,10 +48,14 @@
       <h2>Storage and retention</h2>
       <p>Selected visuals and generated descriptors exist only in memory for
       the current page session. Model choice and the optional prompt are stored
-      in <code>chrome.storage.local</code>. API keys are stored in that same
-      extension-only area so they survive browser and Visualese updates.
-      Websites cannot access this storage. Users can clear a key in Settings;
-      removing the extension deletes its Chrome-managed storage.</p>
+      in <code>chrome.storage.local</code>. API keys are encrypted with AES-GCM
+      using a 256-bit key derived from the user's passphrase with
+      PBKDF2-SHA-256 before they are stored there. The passphrase is not stored.
+      Decrypted keys remain only in trusted-context
+      <code>chrome.storage.session</code> memory while Visualese is unlocked.
+      Websites cannot access either storage area. Users can clear or forget a
+      saved key in Settings; removing the extension deletes its Chrome-managed
+      storage.</p>
 
       <h2>Limited Use</h2>
       <p>Visualese's use of information received from browser permissions

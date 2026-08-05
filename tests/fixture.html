@@ -167,6 +167,8 @@
           gifFramePrepareCalls: 0,
           keyStatusCalls: 0,
           keySaveCalls: 0,
+          keyUnlockCalls: 0,
+          keyForgetCalls: 0,
           modelOutputSaveCalls: 0,
           keyClearCalls: 0,
           createCalls: 0,
@@ -256,9 +258,13 @@
         fullImageContext.fillRect(378, 96, 180, 294);
         const fullImageDataUrl =
           fullImageCanvas.toDataURL("image/jpeg", 0.84);
-        const configuredKeys = { openai: false, gemini: false };
+        const startsLocked =
+          scenario === "cloud-locked" || scenario === "cloud-migration";
+        const configuredKeys = startsLocked
+          ? { openai: true, gemini: false }
+          : { openai: false, gemini: false };
         const configuredModelOutputs =
-          scenario === "cloud-first-run"
+          scenario === "cloud-first-run" || startsLocked
             ? {
                 local: false,
                 openai: true,
@@ -270,6 +276,8 @@
                 gemini: false
               };
         let configuredCustomPrompt = "";
+        let keysLocked = startsLocked;
+        let keysNeedMigration = scenario === "cloud-migration";
 
         const chromeObject = globalThis.chrome || {};
         Object.defineProperty(chromeObject, "runtime", {
@@ -293,7 +301,8 @@
                 return {
                   ok: true,
                   configured: { ...configuredKeys },
-                  locked: false,
+                  locked: keysLocked,
+                  needsMigration: keysNeedMigration,
                   customPrompt: configuredCustomPrompt,
                   modelOutputs: { ...configuredModelOutputs }
                 };
@@ -301,6 +310,17 @@
 
               if (message?.type === "EYEWORD_SET_API_KEYS") {
                 testState.keySaveCalls += 1;
+                if (
+                  Object.values(message.keys || {}).some((value) =>
+                    value?.trim()
+                  ) &&
+                  (!message.passphrase || message.passphrase.length < 8)
+                ) {
+                  return {
+                    ok: false,
+                    error: "Use a passphrase with at least 8 characters."
+                  };
+                }
                 for (const provider of ["openai", "gemini"]) {
                   if (message.keys?.[provider]?.trim()) {
                     configuredKeys[provider] = true;
@@ -316,12 +336,44 @@
                       message.modelOutputs[model];
                   }
                 }
+                keysLocked = false;
+                keysNeedMigration = false;
                 return {
                   ok: true,
                   configured: { ...configuredKeys },
                   locked: false,
+                  needsMigration: false,
                   customPrompt: configuredCustomPrompt,
                   modelOutputs: { ...configuredModelOutputs }
+                };
+              }
+
+              if (message?.type === "EYEWORD_UNLOCK_API_KEYS") {
+                testState.keyUnlockCalls += 1;
+                if (message.passphrase !== "test-passphrase") {
+                  return { ok: false, error: "Passphrase is incorrect." };
+                }
+                keysLocked = false;
+                keysNeedMigration = false;
+                return {
+                  ok: true,
+                  configured: { ...configuredKeys },
+                  locked: false,
+                  needsMigration: false
+                };
+              }
+
+              if (message?.type === "EYEWORD_FORGET_API_KEYS") {
+                testState.keyForgetCalls += 1;
+                configuredKeys.openai = false;
+                configuredKeys.gemini = false;
+                keysLocked = false;
+                keysNeedMigration = false;
+                return {
+                  ok: true,
+                  configured: { ...configuredKeys },
+                  locked: false,
+                  needsMigration: false
                 };
               }
 
@@ -345,7 +397,8 @@
                 return {
                   ok: true,
                   configured: { ...configuredKeys },
-                  locked: false
+                  locked: false,
+                  needsMigration: false
                 };
               }
 
