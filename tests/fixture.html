@@ -257,11 +257,18 @@
         const fullImageDataUrl =
           fullImageCanvas.toDataURL("image/jpeg", 0.84);
         const configuredKeys = { openai: false, gemini: false };
-        const configuredModelOutputs = {
-          local: true,
-          openai: false,
-          gemini: false
-        };
+        const configuredModelOutputs =
+          scenario === "cloud-first-run"
+            ? {
+                local: false,
+                openai: true,
+                gemini: false
+              }
+            : {
+                local: true,
+                openai: false,
+                gemini: false
+              };
         let configuredCustomPrompt = "";
 
         const chromeObject = globalThis.chrome || {};

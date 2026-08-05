@@ -427,6 +427,7 @@ async function shadowState(client) {
     (() => {
       const host = document.getElementById("eyeword-session-root");
       const root = host?.shadowRoot;
+      const settingsView = root?.querySelector(".settings-view");
       const diagnostics =
         globalThis.__eyewordSessionVisualDescriber?.getDiagnostics?.() || null;
       return {
@@ -557,22 +558,22 @@ async function shadowState(client) {
             ?.textContent?.replace(/\\s+/g, " ")
             .trim() || "",
         settingsHeadingTexts: [
-          ...(root?.querySelectorAll(
+          ...(settingsView?.querySelectorAll(
             ".model-output-title, .key-label, .passphrase-label, .prompt-label"
           ) || [])
         ].map((heading) => heading.textContent.trim()),
         settingsHeadingTextTransforms: [
-          ...(root?.querySelectorAll(
+          ...(settingsView?.querySelectorAll(
             ".model-output-title, .key-label, .passphrase-label, .prompt-label"
           ) || [])
         ].map((heading) => getComputedStyle(heading).textTransform),
         settingsHeadingFontFamilies: [
-          ...(root?.querySelectorAll(
+          ...(settingsView?.querySelectorAll(
             ".model-output-title, .key-label, .passphrase-label, .prompt-label"
           ) || [])
         ].map((heading) => getComputedStyle(heading).fontFamily),
         primarySettingsHeadingFontSizes: [
-          ...(root?.querySelectorAll(
+          ...(settingsView?.querySelectorAll(
             ".model-output-title, .key-label, .passphrase-label, .prompt-label"
           ) || [])
         ].map((heading) => getComputedStyle(heading).fontSize),
@@ -588,6 +589,11 @@ async function shadowState(client) {
         keyClearIconCounts: [
           ...(root?.querySelectorAll(".key-clear") || [])
         ].map((button) => button.querySelectorAll(".key-clear-icon").length),
+        keyClearIconPaths: [
+          ...(root?.querySelectorAll(".key-clear-icon") || [])
+        ].map((icon) =>
+          [...icon.querySelectorAll("path")].map((path) => path.getAttribute("d"))
+        ),
         keyClearButtonSizes: [
           ...(root?.querySelectorAll(".key-clear") || [])
         ].map((button) => {
@@ -600,6 +606,36 @@ async function shadowState(client) {
             ?.querySelector(".body")
             ?.textContent?.replace(/\\s+/g, " ")
             .trim() || "",
+        firstRunSetupCount:
+          root?.querySelectorAll("[data-eyeword-first-run-setup]")
+            ?.length || 0,
+        firstRunModelStates: Object.fromEntries(
+          [
+            ...(root?.querySelectorAll(
+              "[data-eyeword-onboarding-model]"
+            ) || [])
+          ].map((input) => [
+            input.dataset.eyewordOnboardingModel,
+            input.checked
+          ])
+        ),
+        firstRunVisibleKeyProviders: [
+          ...(root?.querySelectorAll(
+            "[data-eyeword-onboarding-key-row]"
+          ) || [])
+        ]
+          .filter((row) => !row.hidden)
+          .map((row) => row.dataset.eyewordOnboardingKeyRow),
+        firstRunVisibleKeyPlaceholders: [
+          ...(root?.querySelectorAll(
+            "[data-eyeword-onboarding-key-row]"
+          ) || [])
+        ]
+          .filter((row) => !row.hidden)
+          .map((row) => row.querySelector(".key-input")?.placeholder || ""),
+        firstRunSaveButtonCount:
+          root?.querySelectorAll("[data-eyeword-save-first-run-key]")
+            ?.length || 0,
         panelFontFamily:
           root?.querySelector(".panel")
             ? getComputedStyle(root.querySelector(".panel")).fontFamily
@@ -701,6 +737,17 @@ async function shadowState(client) {
         toastFontFamily:
           root?.querySelector(".toast")
             ? getComputedStyle(root.querySelector(".toast")).fontFamily
+            : "",
+        toastLeft:
+          root?.querySelector(".toast")?.getBoundingClientRect().left || 0,
+        toastBottomGap:
+          root?.querySelector(".toast")
+            ? window.innerHeight -
+              root.querySelector(".toast").getBoundingClientRect().bottom
+            : 0,
+        toastTransform:
+          root?.querySelector(".toast")
+            ? getComputedStyle(root.querySelector(".toast")).transform
             : "",
         toastReadyDotCount:
           root?.querySelectorAll(".toast-ready-dot")?.length || 0,
@@ -1003,13 +1050,16 @@ async function shadowState(client) {
         visibleApiKeyProviders: [
           ...(root?.querySelectorAll("[data-eyeword-key]") || [])
         ].map((input) => input.dataset.eyewordKey),
+        visibleApiKeyPlaceholders: [
+          ...(root?.querySelectorAll("[data-eyeword-key]") || [])
+        ].map((input) => input.placeholder),
         passphraseInputCount:
           root?.querySelectorAll("[data-eyeword-passphrase]")?.length || 0,
         passphraseInputTypes: [
           ...(root?.querySelectorAll("[data-eyeword-passphrase]") || [])
         ].map((input) => input.type),
         cloudDisclosureTexts: [
-          ...(root?.querySelectorAll(".cloud-disclosure") || [])
+          ...(settingsView?.querySelectorAll(".cloud-disclosure") || [])
         ].map((element) => element.textContent.replace(/\\s+/g, " ").trim()),
         modelToggleGroupColumns:
           root?.querySelector(".model-toggle-group")
@@ -1030,6 +1080,9 @@ async function shadowState(client) {
                 root.querySelector(".model-toggle-group")
               ).borderWidth
             : "",
+        modelToggleGroupWidth:
+          root?.querySelector(".model-toggle-group")
+            ?.getBoundingClientRect().width || 0,
         modelToggleItemLabels: [
           ...(root?.querySelectorAll(".model-toggle-label") || [])
         ].map((label) => label.textContent.trim()),
@@ -1780,6 +1833,9 @@ try {
     assert.equal(state.toastActivation, "true");
     assert.doesNotMatch(state.toastText, /Eyeword is/);
     assert.match(state.toastFontFamily, /Visualese JetBrains Mono/i);
+    assert.ok(Math.abs(state.toastLeft - 20) <= 1);
+    assert.ok(Math.abs(state.toastBottomGap - 20) <= 1);
+    assert.equal(state.toastTransform, "none");
     assert.equal(state.toastReadyDotCount, 1);
     assert.equal(state.toastReadyDotColor, "rgb(34, 197, 94)");
     assert.equal(state.debugBackground, "");
@@ -1971,6 +2027,74 @@ try {
 
     assert.ok(state.panelLeft > 12);
     assert.ok(Math.abs(state.panelLeft - state.imageARight - 12) <= 1.1);
+  });
+
+  await test("browser: first-use model and API key setup stays inline until descriptors succeed", async () => {
+    await navigate(browserRun, "cloud-first-run");
+    await waitFor(async () => {
+      const value = await shadowState(browserRun.client);
+      return value.test.keyStatusCalls === 1 ? value : null;
+    });
+
+    await dispatch(browserRun.client, "image-a", "click");
+    const setupState = await waitFor(async () => {
+      const value = await shadowState(browserRun.client);
+      return value.firstRunSetupCount === 1 ? value : null;
+    });
+    assert.equal(setupState.settingsViewOpen, "false");
+    assert.deepEqual(setupState.firstRunModelStates, {
+      openai: true,
+      gemini: false
+    });
+    assert.deepEqual(setupState.firstRunVisibleKeyProviders, ["openai"]);
+    assert.deepEqual(setupState.firstRunVisibleKeyPlaceholders, ["sk-..."]);
+    assert.equal(setupState.firstRunSaveButtonCount, 1);
+    assert.doesNotMatch(
+      setupState.panelBodyText,
+      /Open settings to add an API key/i
+    );
+
+    await browserRun.client.evaluate(`
+      (() => {
+        const root = document
+          .getElementById("eyeword-session-root")
+          .shadowRoot;
+        root.querySelector(
+          '[data-eyeword-onboarding-model="gemini"]'
+        ).click();
+        root.querySelector(
+          '[data-eyeword-onboarding-key="gemini"]'
+        ).value = "first-run-gemini-key";
+        root.querySelector(
+          "[data-eyeword-save-first-run-key]"
+        ).click();
+        return true;
+      })()
+    `);
+
+    const completedState = await waitFor(async () => {
+      const value = await shadowState(browserRun.client);
+      return value.test.keySaveCalls === 1 &&
+        value.test.geminiCalls === 1 &&
+        value.firstRunSetupCount === 0 &&
+        /planar object staging/i.test(value.geminiText)
+        ? value
+        : null;
+    });
+    assert.equal(completedState.test.openaiCalls, 0);
+    assert.equal(completedState.settingsViewOpen, "false");
+    assert.equal(completedState.providerChipCount, 8);
+
+    await browserRun.client.evaluate(`
+      document
+        .getElementById("eyeword-session-root")
+        .shadowRoot
+        .querySelector(".settings-toggle")
+        .click()
+    `);
+    const settingsState = await shadowState(browserRun.client);
+    assert.deepEqual(settingsState.visibleApiKeyProviders, ["gemini"]);
+    assert.equal(settingsState.firstRunSetupCount, 0);
   });
 
   await test("browser: a paused video frame is analyzed while a playing video is ignored", async () => {
@@ -2518,6 +2642,10 @@ try {
     assert.equal(openState.modelToggleGroupRole, "group");
     assert.equal(openState.modelToggleGroupSlot, "toggle-group");
     assert.equal(openState.modelToggleGroupBorderWidth, "1px");
+    assert.ok(
+      openState.modelToggleGroupWidth <= 220,
+      `Model selector is too wide: ${openState.modelToggleGroupWidth}px`
+    );
     assert.deepEqual(openState.modelToggleItemLabels, [
       "GPT",
       "Gemini"
@@ -2534,6 +2662,14 @@ try {
     assert.ok(
       openState.modelToggleItemRects[0].right <
         openState.modelToggleItemRects[1].left
+    );
+    assert.ok(
+      Math.abs(
+        openState.modelToggleItemRects[0].right -
+          openState.modelToggleItemRects[0].left -
+          (openState.modelToggleItemRects[1].right -
+            openState.modelToggleItemRects[1].left)
+      ) < 0.1
     );
     assert.equal(openState.titleTagName, "BUTTON");
     assert.equal(openState.titleAriaLabel, "Back to main view");
@@ -2557,6 +2693,7 @@ try {
       gemini: false
     });
     assert.deepEqual(openaiState.visibleApiKeyProviders, ["openai"]);
+    assert.deepEqual(openaiState.visibleApiKeyPlaceholders, ["sk-..."]);
     assert.equal(openaiState.cloudDisclosureTexts.length, 1);
     assert.match(openaiState.cloudDisclosureTexts[0], /sent directly to OpenAI/i);
     assert.match(openaiState.cloudDisclosureTexts[0], /does not retain them/i);
@@ -2597,6 +2734,7 @@ try {
       gemini: true
     });
     assert.deepEqual(geminiState.visibleApiKeyProviders, ["gemini"]);
+    assert.deepEqual(geminiState.visibleApiKeyPlaceholders, ["Paste API key"]);
     assert.equal(geminiState.cloudDisclosureTexts.length, 1);
     assert.match(geminiState.cloudDisclosureTexts[0], /sent directly to Google/i);
     assert.match(geminiState.cloudDisclosureTexts[0], /does not retain them/i);
@@ -2625,7 +2763,12 @@ try {
     assert.equal(closedState.settingsViewOpen, "false");
     assert.equal(closedState.settingsLabel, "Open settings");
     assert.equal(closedState.panelBodyDisplay, "block");
-    assert.match(closedState.panelBodyText, /Gemini 3\.6 Flash/i);
+    assert.equal(closedState.firstRunSetupCount, 1);
+    assert.deepEqual(closedState.firstRunModelStates, {
+      openai: false,
+      gemini: true
+    });
+    assert.deepEqual(closedState.firstRunVisibleKeyProviders, ["gemini"]);
     assert.match(closedState.debugText, /settings\.closed-from-title/);
   });
 
@@ -2870,6 +3013,12 @@ try {
     assert.deepEqual(before.keyClearLabels, ["Clear Gemini API key"]);
     assert.deepEqual(before.keyClearTitles, ["Clear Gemini API key"]);
     assert.deepEqual(before.keyClearIconCounts, [1]);
+    assert.deepEqual(before.keyClearIconPaths, [[
+      "M3 6h18",
+      "M8 6V4h8v2",
+      "m19 6-1 14H6L5 6",
+      "M10 11v5M14 11v5"
+    ]]);
     assert.deepEqual(before.keyClearButtonSizes, [["36px", "36px"]]);
 
     await browserRun.client.evaluate(`
@@ -2993,9 +3142,16 @@ try {
       return value.settingsExpanded === "false" ? value : null;
     });
     assert.doesNotMatch(hidden.panelBodyText, /Chrome Prompt API/i);
-    assert.match(hidden.panelBodyText, /GPT-5\.6 Sol/i);
-    assert.doesNotMatch(hidden.panelBodyText, /Gemini 3\.6 Flash/i);
-    assert.match(hidden.panelBodyText, /Add an API key/i);
+    assert.doesNotMatch(
+      hidden.panelBodyText,
+      /GPT-5\.6 Sol|Gemini 3\.6 Flash|Add an API key/i
+    );
+    assert.equal(hidden.firstRunSetupCount, 1);
+    assert.deepEqual(hidden.firstRunModelStates, {
+      openai: true,
+      gemini: false
+    });
+    assert.deepEqual(hidden.firstRunVisibleKeyProviders, ["openai"]);
     assert.equal(hidden.modelDividerCount, 0);
     assert.match(hidden.debugText, /models\.output-saved/);
   });

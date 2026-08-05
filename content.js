@@ -80,6 +80,8 @@
     panelDrag: null,
     settingsOpen: false,
     keySettingsError: "",
+    showMainSetup: true,
+    firstRunSetupError: "",
     cloudResults: {
       openai: {
         status: "needs-key",
@@ -745,6 +747,16 @@ each a precise visual color name and its closest sRGB hexadecimal value in
         gap: 18px;
       }
 
+      .first-run-setup {
+        display: grid;
+        gap: 18px;
+        color: var(--text-foreground);
+      }
+
+      .first-run-key-row[hidden] {
+        display: none;
+      }
+
       .model-output-settings {
         display: grid;
         gap: 10px;
@@ -762,8 +774,10 @@ each a precise visual color name and its closest sRGB hexadecimal value in
       }
 
       .model-toggle-group {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        display: inline-grid;
+        width: fit-content;
+        max-width: 100%;
+        grid-template-columns: repeat(2, 104px);
         gap: 3px;
         padding: 3px;
         border: 1px solid var(--border);
@@ -1161,12 +1175,11 @@ each a precise visual color name and its closest sRGB hexadecimal value in
 
       .toast {
         position: fixed;
-        left: 50%;
+        left: 20px;
         bottom: 20px;
         display: none;
         align-items: center;
         gap: 8px;
-        transform: translateX(-50%);
         padding: 9px 13px;
         border: 1px solid var(--border);
         border-radius: 999px;
@@ -2264,6 +2277,119 @@ each a precise visual color name and its closest sRGB hexadecimal value in
     return modelCardMarkup(provider, config.name, content);
   }
 
+  function selectedCloudProvider() {
+    return state.modelOutputs.gemini ? "gemini" : "openai";
+  }
+
+  function modelToggleMarkup({ onboarding = false } = {}) {
+    const inputAttribute = onboarding
+      ? "data-eyeword-onboarding-model"
+      : "data-eyeword-model-output";
+    const inputName = onboarding
+      ? "eyeword-onboarding-model"
+      : "eyeword-model";
+    return `
+      <div
+        class="model-toggle-group"
+        role="group"
+        aria-label="Model outputs"
+        data-slot="toggle-group"
+      >
+        ${[
+          ["openai", "GPT"],
+          ["gemini", "Gemini"]
+        ]
+          .map(
+            ([model, label]) => `
+              <label
+                class="model-toggle-item"
+                data-slot="toggle-group-item"
+              >
+                <input
+                  class="model-toggle-input"
+                  type="radio"
+                  name="${inputName}"
+                  aria-label="${label} output"
+                  ${inputAttribute}="${model}"
+                  ${state.modelOutputs[model] ? "checked" : ""}
+                >
+                <span class="model-toggle-label">${label}</span>
+              </label>
+            `
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
+  function firstRunSetupMarkup() {
+    const selectedProvider = selectedCloudProvider();
+    const selectedResult = state.cloudResults[selectedProvider];
+    const statusMarkup =
+      selectedResult.status === "loading"
+        ? '<p class="provider-state loading-sheen" role="status">Taking a look...</p>'
+        : selectedResult.status === "error"
+        ? `<p class="key-error">${escapeHtml(selectedResult.error)}</p>`
+        : state.firstRunSetupError
+        ? `<p class="key-error">${escapeHtml(state.firstRunSetupError)}</p>`
+        : "";
+
+    return `
+      <section
+        class="first-run-setup"
+        aria-label="Set up Visualese"
+        data-eyeword-first-run-setup
+        data-slot="card"
+      >
+        ${statusMarkup}
+        <fieldset class="model-output-settings" data-slot="field-set">
+          <legend class="model-output-title">Model</legend>
+          ${modelToggleMarkup({ onboarding: true })}
+        </fieldset>
+        ${["openai", "gemini"]
+          .map((provider) => {
+            const providerLabel = provider === "openai" ? "OpenAI" : "Gemini";
+            return `
+              <div
+                class="key-row first-run-key-row"
+                data-eyeword-onboarding-key-row="${provider}"
+                ${provider === selectedProvider ? "" : "hidden"}
+                data-slot="field"
+              >
+                <label class="key-label" for="eyeword-first-run-${provider}-key">${providerLabel} API key</label>
+                <input
+                  id="eyeword-first-run-${provider}-key"
+                  class="key-input"
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="${providerLabel} API key"
+                  placeholder="${
+                    provider === "openai" ? "sk-..." : "Paste API key"
+                  }"
+                  data-eyeword-onboarding-key="${provider}"
+                  data-slot="input"
+                >
+                <span></span>
+                <p class="cloud-disclosure">
+                  Selecting ${provider === "openai" ? "GPT" : "Gemini"} and saving means the image you click and your prompt are sent directly to ${provider === "openai" ? "OpenAI" : "Google"} for analysis. Visualese does not retain them. Your API key stays in this Chrome profile.
+                </p>
+              </div>
+            `;
+          })
+          .join("")}
+        <div class="settings-footer" data-slot="card-footer">
+          <button
+            class="key-save"
+            type="button"
+            data-eyeword-save-first-run-key
+            data-slot="button"
+          >Save</button>
+        </div>
+      </section>
+    `;
+  }
+
   function keySettingsMarkup() {
     return `
       <section
@@ -2281,36 +2407,7 @@ each a precise visual color name and its closest sRGB hexadecimal value in
           }
           <fieldset class="model-output-settings" data-slot="field-set">
             <legend class="model-output-title">Model</legend>
-            <div
-              class="model-toggle-group"
-              role="group"
-              aria-label="Model outputs"
-              data-slot="toggle-group"
-            >
-              ${[
-                ["openai", "GPT"],
-                ["gemini", "Gemini"]
-              ]
-                .map(
-                  ([model, label]) => `
-                    <label
-                      class="model-toggle-item"
-                      data-slot="toggle-group-item"
-                    >
-                      <input
-                        class="model-toggle-input"
-                        type="radio"
-                        name="eyeword-model"
-                        aria-label="${label} output"
-                        data-eyeword-model-output="${model}"
-                        ${state.modelOutputs[model] ? "checked" : ""}
-                      >
-                      <span class="model-toggle-label">${label}</span>
-                    </label>
-                  `
-                )
-                .join("")}
-            </div>
+            ${modelToggleMarkup()}
           </fieldset>
           ${["openai", "gemini"]
             .filter((provider) => state.modelOutputs[provider])
@@ -2329,7 +2426,11 @@ each a precise visual color name and its closest sRGB hexadecimal value in
                     spellcheck="false"
                     aria-label="${providerLabel} API key"
                     placeholder="${
-                      configured ? "Configured — enter to replace" : "Paste API key"
+                      configured
+                        ? "Configured — enter to replace"
+                        : provider === "openai"
+                        ? "sk-..."
+                        : "Paste API key"
                     }"
                     data-eyeword-key="${provider}"
                     data-slot="input"
@@ -2345,7 +2446,10 @@ each a precise visual color name and its closest sRGB hexadecimal value in
                           data-slot="button"
                         >
                           <svg class="key-clear-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M6 6l12 12M18 6 6 18"></path>
+                            <path d="M3 6h18"></path>
+                            <path d="M8 6V4h8v2"></path>
+                            <path d="m19 6-1 14H6L5 6"></path>
+                            <path d="M10 11v5M14 11v5"></path>
                           </svg>
                         </button>`
                       : "<span></span>"
@@ -2444,6 +2548,10 @@ each a precise visual color name and its closest sRGB hexadecimal value in
 
   function renderPanelBody() {
     const anyModelEnabled = Object.values(state.modelOutputs).some(Boolean);
+    const showFirstRunSetup =
+      Boolean(state.selectedImage) &&
+      !state.modelOutputs.local &&
+      state.showMainSetup;
     panelBody.innerHTML = `
       ${selectedPreviewMarkup()}
       ${
@@ -2451,7 +2559,11 @@ each a precise visual color name and its closest sRGB hexadecimal value in
           ? '<div class="results-divider" aria-hidden="true"></div>'
           : ""
       }
-      ${providerComparisonMarkup()}
+      ${
+        showFirstRunSetup
+          ? firstRunSetupMarkup()
+          : providerComparisonMarkup()
+      }
       ${
         anyModelEnabled
           ? ""
@@ -2998,6 +3110,10 @@ each a precise visual color name and its closest sRGB hexadecimal value in
         error: "",
         elapsedMs: response?.diagnostics?.elapsedMs ?? null
       };
+      if (state.showMainSetup) {
+        state.showMainSetup = false;
+        state.firstRunSetupError = "";
+      }
       logEvent(
         `cloud.${provider}.rendered`,
         {
@@ -3127,6 +3243,9 @@ each a precise visual color name and its closest sRGB hexadecimal value in
       state.keySettingsError = "";
       applyApiKeyStatus(response.configured);
       applyModelOutputs(response.modelOutputs);
+      state.showMainSetup = !Object.values(
+        state.apiKeyConfigured
+      ).some(Boolean);
       state.customPrompt =
         typeof response.customPrompt === "string"
           ? response.customPrompt
@@ -3208,12 +3327,19 @@ each a precise visual color name and its closest sRGB hexadecimal value in
       state.keySettingsError = "";
       const previousPrompt = state.customPrompt;
       const previousModelOutputs = { ...state.modelOutputs };
+      const previousApiKeyConfigured = {
+        ...state.apiKeyConfigured
+      };
       state.customPrompt =
         typeof response.customPrompt === "string"
           ? response.customPrompt
           : customPrompt;
       applyModelOutputs(response.modelOutputs || modelOutputs);
       applyApiKeyStatus(response.configured);
+      if (Object.values(state.apiKeyConfigured).some(Boolean)) {
+        state.showMainSetup = false;
+        state.firstRunSetupError = "";
+      }
       renderPanelBody();
       renderSettingsView();
       requestAnimationFrame(() => positionPanel(state.selectedImage));
@@ -3229,9 +3355,14 @@ each a precise visual color name and its closest sRGB hexadecimal value in
         (model) =>
           previousModelOutputs[model] !== state.modelOutputs[model]
       );
+      const keyAdded = ["openai", "gemini"].some(
+        (provider) =>
+          !previousApiKeyConfigured[provider] &&
+          state.apiKeyConfigured[provider]
+      );
       if (
         state.selectedImage &&
-        (previousPrompt !== state.customPrompt || modelsChanged)
+        (previousPrompt !== state.customPrompt || modelsChanged || keyAdded)
       ) {
         logEvent("analysis.settings-changed", {
           customPromptCharacters: state.customPrompt.length,
@@ -3248,6 +3379,66 @@ each a precise visual color name and its closest sRGB hexadecimal value in
       renderSettingsView();
       requestAnimationFrame(() => positionPanel(state.selectedImage));
       showToast(state.keySettingsError);
+    }
+  }
+
+  async function saveFirstRunApiKey(setup) {
+    const selectedInput = setup?.querySelector(
+      "[data-eyeword-onboarding-model]:checked"
+    );
+    const provider = selectedInput?.dataset?.eyewordOnboardingModel;
+    const apiKey =
+      setup
+        ?.querySelector(`[data-eyeword-onboarding-key="${provider}"]`)
+        ?.value?.trim() || "";
+    if (!["openai", "gemini"].includes(provider) || !apiKey) {
+      state.firstRunSetupError = "Enter an API key to continue.";
+      renderPanelBody();
+      requestAnimationFrame(() => positionPanel(state.selectedImage));
+      return;
+    }
+
+    const modelOutputs = {
+      local: false,
+      openai: provider === "openai",
+      gemini: provider === "gemini"
+    };
+    state.firstRunSetupError = "";
+    logEvent("cloud.first-run.save-start", { provider });
+
+    try {
+      await verifyBackgroundRuntime();
+      const response = await chrome.runtime.sendMessage({
+        type: "EYEWORD_SET_API_KEYS",
+        keys: {
+          openai: provider === "openai" ? apiKey : "",
+          gemini: provider === "gemini" ? apiKey : ""
+        },
+        customPrompt: state.customPrompt,
+        modelOutputs
+      });
+      if (!response?.ok) {
+        throw new Error(response?.error || "Could not save the API key.");
+      }
+      applyModelOutputs(response.modelOutputs || modelOutputs);
+      applyApiKeyStatus(response.configured);
+      if (!state.apiKeyConfigured[provider]) {
+        throw new Error("Could not save the API key.");
+      }
+      logEvent("cloud.first-run.saved", { provider });
+      const selectedImage = state.selectedImage;
+      if (selectedImage) {
+        selectImage(selectedImage);
+      }
+    } catch (error) {
+      state.firstRunSetupError =
+        error?.message || "Could not save the API key.";
+      logEvent("cloud.first-run.save-failed", {
+        provider,
+        ...errorDetails(error)
+      });
+      renderPanelBody();
+      requestAnimationFrame(() => positionPanel(state.selectedImage));
     }
   }
 
@@ -3322,6 +3513,9 @@ each a precise visual color name and its closest sRGB hexadecimal value in
         throw new Error(response?.error || "Could not clear the API key.");
       }
       applyApiKeyStatus(response.configured);
+      if (!Object.values(state.apiKeyConfigured).some(Boolean)) {
+        state.showMainSetup = true;
+      }
       renderPanelBody();
       renderSettingsView();
       requestAnimationFrame(() => positionPanel(state.selectedImage));
@@ -4278,6 +4472,16 @@ each a precise visual color name and its closest sRGB hexadecimal value in
   });
 
   panel.addEventListener("click", (event) => {
+    const saveFirstRunButton = event.target.closest?.(
+      "[data-eyeword-save-first-run-key]"
+    );
+    if (saveFirstRunButton) {
+      void saveFirstRunApiKey(
+        saveFirstRunButton.closest("[data-eyeword-first-run-setup]")
+      );
+      return;
+    }
+
     const saveKeysButton = event.target.closest?.(
       "[data-eyeword-save-keys]"
     );
@@ -4320,6 +4524,23 @@ each a precise visual color name and its closest sRGB hexadecimal value in
   });
 
   panel.addEventListener("change", (event) => {
+    const onboardingModelInput = event.target.closest?.(
+      "[data-eyeword-onboarding-model]"
+    );
+    if (onboardingModelInput?.checked) {
+      const setup = onboardingModelInput.closest(
+        "[data-eyeword-first-run-setup]"
+      );
+      for (const keyRow of setup?.querySelectorAll(
+        "[data-eyeword-onboarding-key-row]"
+      ) || []) {
+        keyRow.hidden =
+          keyRow.dataset.eyewordOnboardingKeyRow !==
+          onboardingModelInput.dataset.eyewordOnboardingModel;
+      }
+      return;
+    }
+
     const modelOutputInput = event.target.closest?.(
       "[data-eyeword-model-output]"
     );
